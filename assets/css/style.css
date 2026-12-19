@@ -180,7 +180,33 @@ h2 { font-size: 1.5rem; font-weight: 750; }
 .btn { border: 1px solid var(--blue-2); background: #fff; color: var(--blue-2); border-radius: 10px; padding: 10px 22px; font: inherit; font-weight: 600; cursor: pointer; }
 .btn:hover { background: var(--blue-2); color: #fff; }
 
+/* ---------- quote of the week ---------- */
+.quote-grid { display: grid; grid-template-columns: 1.6fr 1fr; gap: 16px; }
+.quote-card { position: relative; border-radius: 20px; overflow: hidden; color: #fff; background: linear-gradient(135deg, var(--navy) 0%, var(--blue) 70%, #3b82f6 100%); box-shadow: var(--shadow-lg); min-height: 280px; display: flex; }
+.quote-card::after { content: ""; position: absolute; right: -80px; top: -80px; width: 280px; height: 280px; border-radius: 50%; background: rgba(255,255,255,.07); }
+.quote-main { position: relative; z-index: 1; padding: 34px 36px 28px; display: flex; flex-direction: column; gap: 18px; width: 100%; }
+.quote-mark { font: 800 5rem/0.6 Georgia, serif; color: var(--accent); height: 34px; }
+.quote-text { margin: 0; font-size: clamp(1.15rem, 2vw, 1.5rem); line-height: 1.45; font-weight: 600; letter-spacing: -.01em; }
+.quote-note { align-self: flex-start; font-size: .75rem; color: #bfdbfe; border: 1px solid rgba(255,255,255,.3); padding: 3px 10px; border-radius: 99px; margin-top: -6px; }
+.quote-mini span { font-style: italic; }
+.quote-empty { font-size: 1.02rem; font-weight: 500; color: #dbeafe; }
+.quote-by { margin-top: auto; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.quote-by b { display: block; } .quote-by small { color: #bfdbfe; }
+.quote-avatar { width: 42px; height: 42px; border-radius: 50%; background: rgba(255,255,255,.18); border: 1px solid rgba(255,255,255,.35); display: grid; place-items: center; font-weight: 800; }
+.quote-link { margin-left: auto; background: #fff; border-color: #fff; color: var(--blue); }
+.quote-link:hover { background: var(--accent); border-color: var(--accent); color: var(--navy); text-decoration: none; }
+.quote-more { padding: 18px 20px; display: flex; flex-direction: column; gap: 2px; }
+.quote-more:empty { display: none; }
+.quote-more h4 { margin: 0 0 6px; font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.quote-mini { display: block; padding: 11px 0; border-top: 1px solid var(--line); color: var(--ink); font-size: .9rem; }
+.quote-mini small { display: block; font-style: normal; color: var(--muted); margin-top: 4px; font-size: .78rem; }
+.quote-mini:hover { color: var(--blue); text-decoration: none; }
+
 /* ---------- sources ---------- */
+.sub-h { font-size: 1.05rem; margin: 22px 0 12px; }
+.official { padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; color: var(--ink); transition: .15s; }
+.official b { color: var(--blue); } .official small { color: var(--muted); }
+.official:hover { border-color: var(--blue-2); text-decoration: none; transform: translateY(-2px); }
 .sources-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
 .src { padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }
 .src-top { display: flex; align-items: center; gap: 8px; font-weight: 600; }
@@ -197,7 +223,7 @@ h2 { font-size: 1.5rem; font-weight: 750; }
   .kpis { grid-template-columns: repeat(3, 1fr); }
   .news-grid { grid-template-columns: repeat(2, 1fr); }
   .sources-grid { grid-template-columns: repeat(2, 1fr); }
-  .map-grid { grid-template-columns: 1fr; }
+  .map-grid, .quote-grid { grid-template-columns: 1fr; }
   .state-panel { max-height: 480px; }
   .nav { display: none; }
 }
@@ -206,6 +232,8 @@ h2 { font-size: 1.5rem; font-weight: 750; }
   .slide-side { border-right: 0; border-bottom: 1px solid var(--line); padding: 22px; }
   .slide-stat { font-size: 1.8rem; }
   .slide-chart { min-height: 320px; }
+  .quote-main { padding: 26px 22px; }
+  .quote-link { margin-left: 0; }
   .kpis { grid-template-columns: repeat(2, 1fr); }
   .news-grid, .sources-grid { grid-template-columns: 1fr; }
   .feed-tools { width: 100%; } .feed-tools input { flex: 1; width: auto; }

@@ -18,13 +18,37 @@ window.GW_CONFIG = {
   },
 
   /* ---------- Open news sources ---------- */
+  // publisher:true → always credit the feed name (site-scoped Google News queries)
   rssFeeds: [
+    { name: "Bernama", url: "https://news.google.com/rss/search?q=site:bernama.com+(politics+OR+minister+OR+parliament+OR+election)+when:7d&hl=en-MY&gl=MY&ceid=MY:en", publisher: true },
+    { name: "Astro Awani", url: "https://news.google.com/rss/search?q=site:astroawani.com+(politics+OR+minister+OR+parliament+OR+election)+when:7d&hl=en-MY&gl=MY&ceid=MY:en", publisher: true },
+    { name: "BFM 89.9", url: "https://news.google.com/rss/search?q=site:bfm.my+(politics+OR+minister+OR+parliament+OR+election+OR+analyst)+when:7d&hl=en-MY&gl=MY&ceid=MY:en", publisher: true },
+    { name: "SPR / Election Commission", url: "https://news.google.com/rss/search?q=(%22Election+Commission%22+OR+SPR+OR+%22Suruhanjaya+Pilihan+Raya%22)+Malaysia+when:7d&hl=en-MY&gl=MY&ceid=MY:en" },
     { name: "Free Malaysia Today", url: "https://www.freemalaysiatoday.com/category/nation/feed/" },
     { name: "Malay Mail", url: "https://www.malaymail.com/feed/rss/malaysia" },
     { name: "The Star", url: "https://www.thestar.com.my/rss/News/Nation" },
     { name: "Malaysiakini", url: "https://www.malaysiakini.com/rss/en/news.rss" },
-    { name: "Google News", url: "https://news.google.com/rss/search?q=Malaysia+(politics+OR+parliament+OR+minister+OR+election)&hl=en-MY&gl=MY&ceid=MY:en" },
+    { name: "Analyst commentary", url: "https://news.google.com/rss/search?q=Malaysia+politics+(analyst+OR+analysts+OR+%22political+scientist%22+OR+academic+OR+observer)+when:7d&hl=en-MY&gl=MY&ceid=MY:en", role: "analysis" },
+    { name: "Google News", url: "https://news.google.com/rss/search?q=Malaysia+(politics+OR+parliament+OR+minister+OR+election)+when:7d&hl=en-MY&gl=MY&ceid=MY:en" },
   ],
+  /* ---------- Official & reference portals (shown as quick links) ---------- */
+  officialLinks: [
+    { name: "MySPR — Semak Daftar Pemilih", url: "https://mysprsemak.spr.gov.my/", note: "Check your voter registration & polling station" },
+    { name: "Suruhanjaya Pilihan Raya (SPR)", url: "https://www.spr.gov.my/", note: "Official election results, schedules & notices" },
+    { name: "Parlimen Malaysia", url: "https://www.parlimen.gov.my/", note: "Hansard, bills & sitting calendar" },
+    { name: "Bernama", url: "https://www.bernama.com/en/politics/", note: "National news agency — politics desk" },
+    { name: "Astro Awani", url: "https://www.astroawani.com/berita-politik", note: "Political news & live coverage" },
+    { name: "BFM 89.9", url: "https://www.bfm.my/", note: "Analysis, interviews & podcasts" },
+    { name: "OpenDOSM", url: "https://open.dosm.gov.my/", note: "Official statistics" },
+  ],
+
+  /* ---------- Quote of the Week ----------
+     Quotes are extracted automatically from this week's coverage where a story
+     attributes a statement to an analyst / academic / observer. To pin a quote
+     manually, add an entry here (it is shown first), e.g.
+     { text: "…", who: "Name, Institution", source: "BFM 89.9", url: "https://…", date: "2026-12-18" } */
+  curatedQuotes: [],
+
   // CORS-friendly readers tried in order for each RSS feed.
   rssProxies: [
     (u) => ({ url: "https://api.rss2json.com/v1/api.json?rss_url=" + encodeURIComponent(u), type: "rss2json" }),
@@ -43,7 +67,7 @@ window.GW_CONFIG = {
     { id: "parliament", label: "Parliament", color: "#2563eb",
       re: /parliament|dewan rakyat|dewan negara|\bmps?\b|lawmaker|speaker|\bbill\b|tabled|amendment|parlimen/i },
     { id: "elections", label: "Elections", color: "#7c3aed",
-      re: /election|by-election|polls?\b|\bprn\b|\bpru\b|\bge1[6-9]\b|election commission|\bspr\b|voter|candidate|seat|campaign/i },
+      re: /pilihan raya|\bprk\b|election|by-election|polls?\b|\bprn\b|\bpru\b|\bge1[6-9]\b|election commission|\bspr\b|voter|candidate|seat|campaign/i },
     { id: "economy", label: "Economy & Budget", color: "#0891b2",
       re: /budget|ringgit|gdp|inflation|subsid|\btax|\bsst\b|ron95|diesel|economy|investment|bank negara|\bopr\b|tariff|trade|wage/i },
     { id: "governance", label: "Governance & Courts", color: "#dc2626",

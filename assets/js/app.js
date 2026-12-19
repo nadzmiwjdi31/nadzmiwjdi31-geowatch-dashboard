@@ -57,6 +57,71 @@
   }
   const normTitle = (t) => t.toLowerCase().replace(/\s+-\s+[^-]+$/, "").replace(/[^a-z0-9 ]/g, "").replace(/\s+/g, " ").trim().slice(0, 90);
 
+  /* ------------------------------------------------------- analyst quotes */
+  const ROLE = "(?:political\\s+)?(?:analysts?|scientists?|observers?|academics?|commentators?|experts?|lecturers?|professors?|pundits?|researchers?)";
+  const NAME = "((?:(?:Prof(?:essor)?|Dr|Assoc\\.? Prof|Datuk|Datin|Tan Sri|Dato'?|Mr|Ms)\\.?\\s+)*[A-Z][A-Za-z'’.-]+(?:\\s+(?:bin|binti|a\\/l|a\\/p|[A-Z][A-Za-z'’.-]+)){1,4})";
+  const reQuote = /[“"]([^”"]{35,320})[”"]/;
+  const reRole = new RegExp("\\b" + ROLE + "\\b", "i");
+  const reNameRole = new RegExp(NAME + ",?\\s+(?:a|an|the)?\\s*(?:[\\w-]+\\s+){0,4}?" + ROLE.replace("(?:", "(?:"), "");
+  const reRoleName = new RegExp(ROLE + "\\s+" + NAME);
+  const reHeadline = new RegExp("^(.{30,240}?)[,:]?\\s*(?:[-–—]\\s*)?(?:says?|said|according to|warn(?:s|ed)?|believe[sd]?|note[sd]?)\\s+(?:an?\\s+|the\\s+)?(?:[\\w-]+\\s+){0,3}" + ROLE + "\\.?$", "i");
+  const reHeadlinePre = new RegExp("^(?:" + ROLE + ")\\s*:\\s*(.{30,240})$", "i");
+  const reMalay = /\b(?:penganalisis|pakar|ahli akademik|pemerhati)\b/i;
+
+  const cleanName = (n) => n.trim().replace(/[.,;:'’\s]+$/, "");
+  function whoFrom(text) {
+    const w = whoFromRaw(text);
+    return w.split(", ").map(cleanName).join(", ");
+  }
+  function whoFromRaw(text) {
+    const b = reRoleName.exec(text); // "political analyst Lee Kuok Tiung"
+    const a = reNameRole.exec(text); // "Universiti Malaysia Sabah political analyst" / "Wong Chin Huat, a political scientist"
+    if (b) return b[1].trim() + (a && !a[1].includes(b[1]) && !b[1].includes(a[1]) ? ", " + a[1].trim() : "");
+    if (a) return a[1].trim();
+    const r = /(?:political\s+)?(?:analyst|scientist|observer|academic|expert|commentator)s?/i.exec(text);
+    return r ? r[0].replace(/^\w/, (c) => c.toUpperCase()) : "Analyst";
+  }
+  function extractQuotes(articles) {
+    const out = [];
+    for (const a of articles) {
+      const blob = a.title + " — " + (a.desc || "");
+      if (!reRole.test(blob) && !reMalay.test(blob)) continue;
+      let text = null;
+      const q = reQuote.exec(a.desc || "") || reQuote.exec(a.title);
+      if (q) text = q[1].trim().replace(/[,;:\s]+$/, "");
+      else {
+        const h = reHeadline.exec(a.title) || reHeadlinePre.exec(a.title);
+        if (h) text = h[1].replace(/[,:\s]+$/, "").trim();
+      }
+      if (!text || text.split(" ").length < 5) continue;
+      // prefer stories that are about politics
+      const political = a.cats.some((c) => c === "parties" || c === "elections" || c === "parliament" || c === "governance");
+      out.push({ text, who: whoFrom(blob), source: a.source, url: a.link, date: a.date, direct: !!q, score: (political ? 2 : 0) + (q ? 3 : 0) + (a.date.getTime() / 864e5) * 0.15 });
+    }
+    const seen = new Set();
+    return out.sort((x, y) => y.score - x.score).filter((q) => { const k = q.text.slice(0, 50).toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
+  }
+  function renderQuotes() {
+    const el = $("#quoteCard"); if (!el) return;
+    const curated = (C.curatedQuotes || []).map((q) => ({ ...q, date: new Date(q.date || Date.now()), curated: true }));
+    const quotes = [...curated, ...extractQuotes(S.articles).map((q) => ({ ...q, curated: false }))].slice(0, 5);
+    curated.forEach((q) => (q.direct = true));
+    if (!quotes.length) {
+      el.innerHTML = `<div class="quote-main"><span class="quote-mark">“</span><p class="quote-text quote-empty">${S.articles.length ? "No analyst quotes found in this week's coverage yet. This section fills automatically when outlets publish commentary attributed to analysts, academics or observers." : "Scanning this week's coverage for analyst commentary…"}</p></div>`;
+      $("#quoteMore").innerHTML = ""; return;
+    }
+    const [top, ...rest] = quotes;
+    el.innerHTML = `<div class="quote-main">
+        <span class="quote-mark">“</span>
+        <blockquote class="quote-text">${esc(top.text)}</blockquote>
+        ${top.direct || top.curated ? "" : `<span class="quote-note">Headline summary of the analyst's view, not a direct quote</span>`}
+        <div class="quote-by"><span class="quote-avatar">${esc((top.who || "A").replace(/^(Prof(essor)?|Dr|Datuk|Tan Sri)\.?\s+/i, "").charAt(0))}</span>
+          <div><b>${esc(top.who)}</b><small>${esc(top.source)} · ${ago(top.date)}${top.curated ? " · pinned" : ""}</small></div>
+          <a class="btn quote-link" href="${esc(safeUrl(top.url))}" target="_blank" rel="noopener">Read story →</a></div>
+      </div>`;
+    $("#quoteMore").innerHTML = rest.length ? `<h4>More analyst views this week</h4>` + rest.map((q) => `<a class="quote-mini" href="${esc(safeUrl(q.url))}" target="_blank" rel="noopener"><span>${(() => { const t = esc(q.text.length > 150 ? q.text.slice(0, 147) + "…" : q.text); return q.direct || q.curated ? "“" + t + "”" : t; })()}</span><small>${esc(q.who)} · ${esc(q.source)} · ${ago(q.date)}</small></a>`).join("") : "";
+  }
+
   /* -------------------------------------------------------------- sources */
   function parseXmlFeed(xml, source) {
     const doc = new DOMParser().parseFromString(xml, "text/xml");
@@ -76,7 +141,22 @@
       };
     });
   }
+  // Google News titles end in " - Publisher": strip it and credit the publisher.
+  function tidyFeed(items, feed) {
+    if (!/news\.google/.test(feed.url)) return items;
+    return items.map((a) => {
+      const m = /\s+[-–|]\s+([^-–|]{2,60})$/.exec(a.title);
+      const pub = m ? m[1].trim() : "";
+      if (m) a.title = a.title.slice(0, m.index).trim();
+      a.source = feed.publisher ? feed.name : pub || a.source || feed.name;
+      if (a.desc && pub && a.desc.includes(a.title)) a.desc = ""; // GN descriptions just repeat the title
+      return a;
+    });
+  }
   async function loadFeed(feed) {
+    return tidyFeed(await loadFeedRaw(feed), feed);
+  }
+  async function loadFeedRaw(feed) {
     let lastErr;
     for (const p of C.rssProxies) {
       const { url, type } = p(feed.url);
@@ -206,7 +286,7 @@
       seen.set(k, classify(a));
     });
     S.articles = [...seen.values()].filter((a) => a.date.getTime() >= weekAgo).sort((a, b) => b.date - a.date);
-    renderChips(); renderNews(); renderTicker(); updateNewsSlides(); updateKpis(); styleMap(); renderStateList();
+    renderChips(); renderNews(); renderTicker(); renderQuotes(); updateNewsSlides(); updateKpis(); styleMap(); renderStateList();
     if (S.selected) showState(S.selected);
   }
 
@@ -586,6 +666,8 @@
   /* ------------------------------------------------------------- sources */
   function renderSources() {
     const el = $("#sourcesGrid"); if (!el) return;
+    const ol = $("#officialGrid");
+    if (ol && !ol.children.length) ol.innerHTML = (C.officialLinks || []).map((l) => `<a class="card official" href="${esc(safeUrl(l.url))}" target="_blank" rel="noopener"><b>${esc(l.name)} ↗</b><small>${esc(l.note)}</small></a>`).join("");
     const all = { ...S.sources, "Reference dataset": { status: "static", kind: "Elections & state govts", note: "as of " + C.reference.asOf } };
     el.innerHTML = Object.entries(all).map(([name, s]) => `
       <div class="card src"><div class="src-top"><span class="src-state ${s.status}"></span>${s.link ? `<a href="${esc(safeUrl(s.link))}" target="_blank" rel="noopener">${esc(name)}</a>` : esc(name)}</div>
@@ -607,7 +689,7 @@
     $("#moreBtn").onclick = () => { S.shown += 12; renderNews(); };
     $("#refreshBtn").onclick = () => loadLive();
     C.rssFeeds.forEach((f) => (S.sources[f.name] = { status: "pending", kind: "RSS news", note: "loading…", link: f.url }));
-    renderSources(); updateKpis(); renderChips();
+    renderSources(); updateKpis(); renderChips(); renderQuotes();
     buildSlides();
     initMap().then(renderStateList);
     loadLive();

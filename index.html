@@ -24,6 +24,7 @@
       <nav class="nav">
         <a href="#overview">Overview</a>
         <a href="#insights">Insights</a>
+        <a href="#quote">Quote of the Week</a>
         <a href="#map">State Map</a>
         <a href="#news">Live Feed</a>
         <a href="#sources">Sources</a>
@@ -82,6 +83,20 @@
       <div class="dots" id="dots"></div>
     </section>
 
+    <!-- ===== Quote of the week ===== -->
+    <section class="section" id="quote">
+      <div class="section-head">
+        <div>
+          <h2>Quote of the Week</h2>
+          <p class="muted">What analysts, academics and observers are saying, taken automatically from this week's coverage</p>
+        </div>
+      </div>
+      <div class="quote-grid">
+        <div class="quote-card" id="quoteCard"></div>
+        <div class="card quote-more" id="quoteMore"></div>
+      </div>
+    </section>
+
     <!-- ===== Map ===== -->
     <section class="section" id="map">
       <div class="section-banner" id="mapBanner">
@@ -117,7 +132,7 @@
       <div class="section-head">
         <div>
           <h2>Live Domestic Feed</h2>
-          <p class="muted" id="feedMeta">Aggregated from Malaysian outlets &amp; GDELT</p>
+          <p class="muted" id="feedMeta">Aggregated from Bernama, Astro Awani, BFM, FMT, Malay Mail, The Star, Malaysiakini &amp; GDELT</p>
         </div>
         <div class="feed-tools">
           <input type="search" id="search" placeholder="Search headlines…" aria-label="Search headlines" />
@@ -136,6 +151,8 @@
     <section class="section" id="sources">
       <div class="section-head"><div><h2>Open Sources &amp; Status</h2><p class="muted">Every number on this page traces back to one of these.</p></div></div>
       <div class="sources-grid" id="sourcesGrid"></div>
+      <h3 class="sub-h">Official &amp; reference portals</h3>
+      <div class="sources-grid" id="officialGrid"></div>
       <p class="note" id="refNote"></p>
     </section>
   </main>
