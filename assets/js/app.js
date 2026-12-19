@@ -294,6 +294,12 @@
   function updateKpis() {
     const R = C.reference;
     $("#kpiPm").textContent = R.pm;
+    if (S.ed?.states) {
+      const [iso, r] = Object.entries(S.ed.states).sort((a, b) => b[1].date.localeCompare(a[1].date))[0];
+      const top = Object.entries(r.seats)[0];
+      $("#kpiLatest").textContent = r.name;
+      $("#kpiLatestSub").textContent = `${fmtDate(new Date(r.date))} · ${top[0]} ${top[1]}/${r.seats_total}`;
+    }
     $("#kpiPmSub").textContent = "since " + fmtDate(new Date(R.pmSince));
     const dis = new Date(R.parliamentFirstSitting); dis.setFullYear(dis.getFullYear() + 5);
     const days = Math.ceil((dis - Date.now()) / 864e5);
@@ -337,32 +343,50 @@
 
   function addSlide(def) { slideDefs.push(def); }
 
+  // Group minor parties so charts stay readable
+  const MAIN = ["PH", "PN", "BN", "GPS", "GRS", "WARISAN"];
+  function groupSeats(seats, keep = MAIN) {
+    const out = {}; let oth = 0;
+    Object.entries(seats || {}).forEach(([k, v]) => (keep.includes(k) ? (out[k] = v) : (oth += v)));
+    if (oth) out.OTH = oth;
+    return out;
+  }
+  const monthYear = (d) => new Date(d).toLocaleDateString("en-MY", { month: "short", year: "numeric" });
+  const longDate = (d) => fmtDate(new Date(d));
+
   function buildSlides() {
     const R = C.reference;
-    const seatKeys = Object.keys(R.ge15.seats);
-    const govSeats = R.ge15.seats.PH + R.ge15.seats.BN + R.ge15.seats.GPS + R.ge15.seats.GRS;
+    const ED = S.ed;
+    const fed = ED?.federal || { election: "GE-15", date: "2022-11-19", seats: R.ge15.seats, vote_share: R.ge15.voteShare, turnout: R.ge15.turnout, seats_total: 222 };
+    const edSrc = ED ? `ElectionData.MY (CC0), snapshot ${longDate(ED.generated)}` : R.ge15.label;
+    const seats = groupSeats(fed.seats);
+    const seatKeys = Object.keys(seats);
+    const govSeats = ["PH", "BN", "GPS", "GRS"].reduce((t, k) => t + (fed.seats[k] || 0), 0);
 
     addSlide({
-      id: "parl", tag: "Reference", title: "Dewan Rakyat composition",
-      text: `Seats won by each bloc at GE15. No bloc reached 112 alone; PH, BN, GPS and GRS formed the unity government. Floor-crossings since then are not reflected here.`,
-      stat: `${govSeats}<small>seats held by the four main unity-government blocs at formation</small>`, src: R.ge15.label,
+      id: "parl", tag: ED ? "Data" : "Reference", title: "Dewan Rakyat composition",
+      text: `Seats won by each bloc at ${fed.election} (${monthYear(fed.date)}). No bloc reached 112 alone, so PH, BN, GPS and GRS formed the unity government. This shows the election result: MPs who changed sides afterwards are not reflected.`,
+      stat: `${govSeats}<small>seats won by PH, BN, GPS and GRS combined (of ${fed.seats_total})</small>`, src: edSrc,
       chart: () => ({
         type: "doughnut",
-        data: { labels: seatKeys.map((k) => `${k} (${R.ge15.seats[k]})`), datasets: [{ data: seatKeys.map((k) => R.ge15.seats[k]), backgroundColor: seatKeys.map((k) => coal(k).color), borderWidth: 2, borderColor: "#fff" }] },
+        data: { labels: seatKeys.map((k) => `${k === "OTH" ? "Others" : k} (${seats[k]})`), datasets: [{ data: seatKeys.map((k) => seats[k]), backgroundColor: seatKeys.map((k) => coal(k).color), borderWidth: 2, borderColor: "#fff" }] },
         options: { rotation: -90, circumference: 180, cutout: "58%", maintainAspectRatio: false, plugins: { legend: { position: "bottom" }, tooltip: { callbacks: { label: (c) => ` ${coal(seatKeys[c.dataIndex]).name}: ${c.raw} seats` } } } },
       }),
     });
 
-    const vs = R.ge15.voteShare; const vk = Object.keys(vs);
+    const vsRaw = fed.vote_share || {};
+    const vs = groupSeats(vsRaw, ["PH", "PN", "BN", "GPS"]);
+    const sv = groupSeats(fed.seats, ["PH", "PN", "BN", "GPS"]);
+    const vk = Object.keys(vs);
     addSlide({
-      id: "vote", tag: "Reference", title: "Popular vote vs seats",
-      text: "Share of the national popular vote at GE15. Compare with seat share to see how first-past-the-post translates votes into seats.",
-      stat: `${R.ge15.turnout}%<small>voter turnout at GE15</small>`, src: "Election Commission (SPR) results, approximate shares",
+      id: "vote", tag: ED ? "Data" : "Reference", title: "Popular vote vs seats",
+      text: `Each bloc's share of the national vote at ${fed.election}, next to its share of seats. The gap shows how first-past-the-post turns votes into seats.`,
+      stat: `${fed.turnout}%<small>turnout at ${fed.election} (ballots issued ÷ registered voters)</small>`, src: edSrc,
       chart: () => ({
         type: "bar",
-        data: { labels: vk, datasets: [
-          { label: "Vote share %", data: vk.map((k) => vs[k]), backgroundColor: vk.map((k) => coal(k === "Others" ? "OTH" : k).color), borderRadius: 6 },
-          { label: "Seat share %", data: vk.map((k) => { const s = k === "Others" ? R.ge15.seats.GRS + R.ge15.seats.WARISAN + R.ge15.seats.OTH : R.ge15.seats[k]; return +(s / 222 * 100).toFixed(1); }), backgroundColor: "#cbd5e1", borderRadius: 6 },
+        data: { labels: vk.map((k) => (k === "OTH" ? "Others" : k)), datasets: [
+          { label: "Vote share %", data: vk.map((k) => +(+vs[k]).toFixed(1)), backgroundColor: vk.map((k) => coal(k).color), borderRadius: 6 },
+          { label: "Seat share %", data: vk.map((k) => +(((sv[k] || 0) / fed.seats_total) * 100).toFixed(1)), backgroundColor: "#cbd5e1", borderRadius: 6 },
         ] },
         options: { maintainAspectRatio: false, scales: { y: { grid, ticks: { callback: (v) => v + "%" } }, x: { grid: { display: false } } }, plugins: { legend: { position: "bottom" } } },
       }),
@@ -372,8 +396,8 @@
     const blocCount = {}; C.states.forEach((s) => (blocCount[s.ruling] = (blocCount[s.ruling] || 0) + 1));
     addSlide({
       id: "states", tag: "Reference", title: "Who governs the states",
-      text: `Parliamentary seats per state, coloured by the bloc leading the state government. ${Object.entries(blocCount).filter(([k]) => k !== "FT").map(([k, v]) => `${k}: ${v}`).join(" · ")} states; plus 3 federal territories.`,
-      stat: `${C.states.filter((s) => s.ruling === "PN").length}<small>states led by the federal opposition (PN)</small>`, src: `State governments as of ${R.asOf}`,
+      text: `Parliamentary seats per state, coloured by the bloc leading the state government. ${Object.entries(blocCount).filter(([k]) => k !== "FT").map(([k, v]) => `${k === "UNITY" ? "PH–BN pact" : k}: ${v}`).join(" · ")}, plus 3 federal territories.`,
+      stat: `${C.states.filter((s) => s.ruling === "PN").length}<small>states led by the federal opposition (PN)</small>`, src: `State governments as of ${R.asOf}; NS updated for its Aug 2026 election`,
       chart: () => ({
         type: "bar",
         data: { labels: states.map((s) => s.name), datasets: [{ label: "Parliament seats", data: states.map((s) => s.par), backgroundColor: states.map((s) => coal(s.ruling).color), borderRadius: 5 }] },
@@ -381,19 +405,45 @@
       }),
     });
 
-    const se = R.se2023;
+    if (ED?.states) {
+      const se = Object.entries(ED.states).map(([iso, r]) => ({ iso, ...r, g: groupSeats(r.seats) })).sort((a, b) => b.date.localeCompare(a.date));
+      const keys = [...MAIN, "OTH"].filter((k) => se.some((r) => r.g[k]));
+      const recent = se.filter((r) => r.date >= "2026-01-01");
+      addSlide({
+        id: "stateel", tag: "Data", title: "Latest state election results",
+        text: `Seats won in each state assembly at its most recent election, newest first. ${recent.length ? recent.map((r) => `${r.name} (${monthYear(r.date)})`).join(", ") + " voted in 2026." : ""}`,
+        stat: `${se[0].name}<small>latest poll: ${longDate(se[0].date)} · ${Object.entries(se[0].seats).slice(0, 2).map(([k, v]) => `${k} ${v}`).join(", ")} of ${se[0].seats_total}</small>`, src: edSrc,
+        chart: () => ({
+          type: "bar",
+          data: { labels: se.map((r) => `${r.name} · ${monthYear(r.date)}`), datasets: keys.map((k) => ({ label: k === "OTH" ? "Others" : k, data: se.map((r) => r.g[k] || 0), backgroundColor: coal(k).color })) },
+          options: { indexAxis: "y", maintainAspectRatio: false, scales: { x: { stacked: true, grid, title: { display: true, text: "State assembly seats" } }, y: { stacked: true, grid: { display: false }, ticks: { font: { size: 11 } } } }, plugins: { legend: { position: "bottom" }, tooltip: { mode: "index", filter: (i) => i.raw > 0 } } },
+        }),
+      });
+    }
+
+    if (ED?.federal?.turnout_history?.length) {
+      const h = ED.federal.turnout_history;
+      const first = h[0], last = h.at(-1);
+      addSlide({
+        id: "turnout", tag: "Data", title: "Turnout & voters since 1955",
+        text: `Turnout at every general election (line) and registered voters (bars). Automatic voter registration and the voting age being lowered to 18 took the roll past 21 million at ${last.election}, while turnout fell.`,
+        stat: `${(last.voters / 1e6).toFixed(1)}M<small>registered voters at ${last.election}, up from ${(first.voters / 1e6).toFixed(1)}M in ${first.year}</small>`, src: edSrc,
+        chart: () => ({
+          data: { labels: h.map((x) => x.year), datasets: [
+            { type: "line", label: "Turnout %", data: h.map((x) => x.turnout), borderColor: "#1d4ed8", backgroundColor: "#1d4ed8", tension: .3, pointRadius: 3, yAxisID: "y" },
+            { type: "bar", label: "Registered voters (M)", data: h.map((x) => +(x.voters / 1e6).toFixed(2)), backgroundColor: "#bfdbfe", borderRadius: 4, yAxisID: "y1" },
+          ] },
+          options: { maintainAspectRatio: false, interaction: { mode: "index", intersect: false }, plugins: { legend: { position: "bottom" } },
+            scales: { y: { position: "left", grid, min: 40, max: 100, ticks: { callback: (v) => v + "%" } }, y1: { position: "right", grid: { display: false }, ticks: { callback: (v) => v + "M" } }, x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: true } } } },
+        }),
+      });
+    }
+
     addSlide({
-      id: "se2023", tag: "Reference", title: "2023 six-state elections",
-      text: "State assembly seats won by the PH–BN pact versus Perikatan Nasional. Each side held its three states, but PN made large gains in Malay-majority seats.",
-      stat: `${se.reduce((s, r) => s + r.pn, 0)} vs ${se.reduce((s, r) => s + r.unity, 0)}<small>total seats PN vs PH–BN across the six states</small>`, src: "Election Commission, Aug 2023",
-      chart: () => ({
-        type: "bar",
-        data: { labels: se.map((r) => r.state), datasets: [
-          { label: "PH–BN", data: se.map((r) => r.unity), backgroundColor: coal("PH").color, borderRadius: 4 },
-          { label: "PN", data: se.map((r) => r.pn), backgroundColor: coal("PN").color, borderRadius: 4 },
-        ] },
-        options: { indexAxis: "y", maintainAspectRatio: false, scales: { x: { stacked: true, grid }, y: { stacked: true, grid: { display: false } } }, plugins: { legend: { position: "bottom" } } },
-      }),
+      id: "byel", tag: "Live", title: "Recent by-elections",
+      text: "The latest by-election results, refreshed from ElectionData.MY each time the page loads. By-elections are the clearest test of voter mood between general elections.",
+      stat: `<span id="byelStat">—</span><small id="byelStatSub">most recent by-election</small>`, src: "ElectionData.MY by-election tables (live)",
+      html: `<div class="byel-table" id="byelTable"><div class="chart-empty">Loading by-elections…</div></div>`,
     });
 
     addSlide({
@@ -439,15 +489,15 @@
     wrap.innerHTML = slideDefs.map((d) => `
       <article class="slide" data-id="${d.id}">
         <div class="slide-side">
-          <span class="slide-tag ${d.tag === "Live" ? "live" : ""}">${d.tag === "Live" ? "● Live data" : "Reference data"}</span>
+          <span class="slide-tag ${d.tag === "Live" ? "live" : d.tag === "Data" ? "data" : ""}">${d.tag === "Live" ? "● Live data" : d.tag === "Data" ? "ElectionData.MY" : "Reference data"}</span>
           <h3>${d.title}</h3><p>${d.text}</p>
           <div class="slide-stat">${d.stat}</div>
           <div class="slide-src">Source: ${d.src}</div>
         </div>
-        <div class="slide-chart"><canvas id="ch-${d.id}"></canvas>${d.empty ? `<div class="chart-empty" id="empty-${d.id}">${d.empty}</div>` : ""}</div>
+        <div class="slide-chart${d.html ? " slide-html" : ""}">${d.html || `<canvas id="ch-${d.id}"></canvas>`}${d.empty ? `<div class="chart-empty" id="empty-${d.id}">${d.empty}</div>` : ""}</div>
       </article>`).join("");
     $("#dots").innerHTML = slideDefs.map((_, i) => `<button aria-label="Slide ${i + 1}"></button>`).join("");
-    slideDefs.forEach((d) => { charts[d.id] = new Chart($("#ch-" + d.id), d.chart()); });
+    slideDefs.forEach((d) => { if (d.chart) charts[d.id] = new Chart($("#ch-" + d.id), d.chart()); });
     initSlider();
   }
 
@@ -461,12 +511,14 @@
   function markFailed(id, msg) { const e = $("#empty-" + id); if (e && !charts[id].data.labels.length) e.textContent = msg; }
 
   function updateToneSlide() {
+    if (!charts.tone) return;
     if (!S.tone?.length) return markFailed("tone", "GDELT is unreachable right now — will retry on next refresh.");
     setLive("tone", S.tone.map((d) => d.date.toLocaleDateString("en-MY", { day: "numeric", month: "short" })), [{ data: S.tone.map((d) => +d.value.toFixed(2)) }]);
     const last = S.tone.slice(-7); const avg = last.reduce((s, d) => s + d.value, 0) / last.length;
     $("#toneStat").textContent = (avg > 0 ? "+" : "") + avg.toFixed(2);
   }
   function updateNewsSlides() {
+    if (!charts.topics) return;
     if (!S.articles.length) return;
     const counts = C.categories.map((c) => S.articles.filter((a) => a.cats.includes(c.id)).length);
     setLive("topics", C.categories.map((c) => c.label), [{ data: counts }]);
@@ -478,6 +530,7 @@
     $("#mentionStat").textContent = top[0].n ? top[0].s.name : "—";
   }
   function updateEconSlide() {
+    if (!charts.econ) return;
     const ur = S.econ.ur, cpi = S.econ.cpi;
     if (!ur?.length && !cpi?.length) return markFailed("econ", "OpenDOSM is unreachable right now — will retry on next refresh.");
     const key = (d) => d.toISOString().slice(0, 7);
@@ -521,10 +574,17 @@
     if (S.metric === "news") return stateMentions()[s.iso] || 0;
     if (S.metric === "pop") return popOf(s);
     if (S.metric === "par") return s.par;
+    if (S.metric === "turnout") return turnoutOf(s) || 0;
     return null;
   }
+  // Turnout at the state's latest state election (federal territories: GE turnout is not split out, so none)
+  const turnoutOf = (s) => S.ed?.states?.[s.iso]?.turnout ?? null;
   function fillFor(s) {
     if (S.metric === "ruling") return coal(s.ruling).color;
+    if (S.metric === "turnout") {
+      const t = turnoutOf(s); if (t == null) return "#f1f5f9";
+      return rampColor(t - 45, 85 - 45); // spread 45–85% across the ramp
+    }
     const max = Math.max(...C.states.map(metricValue));
     return rampColor(metricValue(s), max);
   }
@@ -562,6 +622,7 @@
     const line = S.metric === "pop" ? `Population: ${fmtNum(Math.round(popOf(s) * 1000))}`
       : S.metric === "par" ? `${s.par} parliamentary seats`
       : S.metric === "news" ? `${n} stories this week`
+      : S.metric === "turnout" ? (turnoutOf(s) != null ? `Turnout ${turnoutOf(s).toFixed(1)}% · ${S.ed.states[s.iso].election}, ${monthYear(S.ed.states[s.iso].date)}` : "No state assembly (federal territory)")
       : coal(s.ruling).name;
     return `<b>${esc(s.name)}</b>${esc(line)}`;
   }
@@ -577,6 +638,10 @@
       el.innerHTML = `<h4>State government</h4>` + used.map((k) => `<div class="legend-row"><span class="legend-sw" style="background:${coal(k).color}"></span>${esc(coal(k).name)}</div>`).join("") + `<div class="legend-row muted" style="font-size:.72rem">As of ${esc(C.reference.asOf)}</div>`;
       return;
     }
+    if (S.metric === "turnout") {
+      el.innerHTML = `<h4>Turnout, latest state election</h4><div class="legend-ramp" style="background:linear-gradient(90deg,${ramp.join(",")})"></div><div class="legend-ends"><span>≤45%</span><span>85%</span></div><div class="legend-row muted" style="font-size:.72rem">Source: ElectionData.MY</div>`;
+      return;
+    }
     const max = Math.max(...C.states.map(metricValue));
     const title = { news: "Stories this week", pop: "Population ('000)", par: "Dewan Rakyat seats" }[S.metric];
     el.innerHTML = `<h4>${title}</h4><div class="legend-ramp" style="background:linear-gradient(90deg,${ramp.join(",")})"></div><div class="legend-ends"><span>0</span><span>${fmtNum(max)}</span></div>`;
@@ -586,10 +651,33 @@
     const m = stateMentions();
     const rows = [...C.states].sort((a, b) => (S.metric === "ruling" ? a.name.localeCompare(b.name) : metricValue(b) - metricValue(a)));
     list.innerHTML = rows.map((s) => {
-      const v = S.metric === "ruling" ? s.ruling : S.metric === "pop" ? fmtNum(popOf(s)) + "k" : S.metric === "par" ? s.par + " seats" : (m[s.iso] || 0) + " stories";
+      const v = S.metric === "ruling" ? (s.ruling === "UNITY" ? "PH–BN" : s.ruling) : S.metric === "turnout" ? (turnoutOf(s) != null ? turnoutOf(s).toFixed(1) + "%" : "—") : S.metric === "pop" ? fmtNum(popOf(s)) + "k" : S.metric === "par" ? s.par + " seats" : (m[s.iso] || 0) + " stories";
       return `<button class="state-row" data-iso="${s.iso}"><span class="sw" style="background:${fillFor(s)};border:1px solid #e2e8f0"></span><span class="nm">${esc(s.name)}</span><span class="ct">${esc(v)}</span></button>`;
     }).join("");
     $$(".state-row", list).forEach((b) => (b.onclick = () => showState(b.dataset.iso)));
+  }
+  const lastSEOf = (s) => { const r = S.ed?.states?.[s.iso]; return r ? monthYear(r.date) : s.lastSE; };
+  function seatBar(seats, total) {
+    const g = groupSeats(seats, [...MAIN, "UPKO", "STAR", "KDM", "BEBAS"]);
+    return `<div class="seatbar">${Object.entries(g).map(([k, v]) => `<span style="flex:${v};background:${coal(k).color}" title="${esc(coal(k).name)}: ${v}"></span>`).join("")}</div>
+      <div class="seatkey">${Object.entries(g).map(([k, v]) => `<span><i style="background:${coal(k).color}"></i>${esc(k === "OTH" ? "Others" : k)} <b>${v}</b></span>`).join("")}<span class="muted">of ${total}</span></div>`;
+  }
+  function stateElectionHtml(s) {
+    if (!S.ed) return "";
+    const r = S.ed.states?.[s.iso];
+    const ge = S.ed.federal?.seats_by_state?.[s.iso];
+    let h = "";
+    if (r) {
+      const prev = r.previous;
+      h += `<div class="sd-block"><h4>State election · ${esc(r.election)} · ${longDate(r.date)}</h4>${seatBar(r.seats, r.seats_total)}
+        <div class="sd-meta">Turnout <b>${r.turnout != null ? r.turnout.toFixed(1) + "%" : "—"}</b> · ${fmtNum(r.voters)} registered voters</div>
+        ${prev ? `<div class="sd-meta">Previous (${monthYear(prev.date)}): ${Object.entries(prev.seats).slice(0, 4).map(([k, v]) => `${esc(k)} ${v}`).join(" · ")}${prev.turnout != null ? ` · turnout ${prev.turnout.toFixed(1)}%` : ""}</div>` : ""}</div>`;
+    }
+    if (ge) {
+      const n = Object.values(ge).reduce((a, b) => a + b, 0);
+      h += `<div class="sd-block"><h4>Parliament seats won here · ${esc(S.ed.federal.election)}</h4>${seatBar(ge, n)}</div>`;
+    }
+    return h ? h + `<div class="sd-src">Election data: <a href="${esc(C.electionData.site)}" target="_blank" rel="noopener">ElectionData.MY</a> (CC0)</div>` : "";
   }
   function showState(iso) {
     const s = stateByIso[iso]; if (!s) return;
@@ -608,8 +696,10 @@
           <div class="sd-stat"><span>Population</span><b>${fmtNum(Math.round(popOf(s) * 1000))}</b></div>
           <div class="sd-stat"><span>Parliament seats</span><b>${s.par}</b></div>
           <div class="sd-stat"><span>State assembly</span><b>${s.dun ? s.dun + " seats" : "None (FT)"}</b></div>
-          <div class="sd-stat"><span>Last state election</span><b>${esc(s.lastSE)}</b></div>
+          <div class="sd-stat"><span>Last state election</span><b>${esc(lastSEOf(s))}</b></div>
         </div>
+        ${s.rulingNote ? `<p class="sd-note">${esc(s.rulingNote)}</p>` : ""}
+        ${stateElectionHtml(s)}
         <div class="sd-news">
           <h4>Latest stories (${news.length})</h4>
           ${news.slice(0, 12).map((a) => `<a class="sd-item" href="${esc(safeUrl(a.link))}" target="_blank" rel="noopener">${esc(a.title)}<small>${esc(a.source)} · ${ago(a.date)}</small></a>`).join("") || `<p class="muted" style="font-size:.88rem">No stories mentioning ${esc(s.name)} in the past 7 days${S.articles.length ? "" : " (feeds still loading)"}.</p>`}
@@ -668,11 +758,66 @@
     const el = $("#sourcesGrid"); if (!el) return;
     const ol = $("#officialGrid");
     if (ol && !ol.children.length) ol.innerHTML = (C.officialLinks || []).map((l) => `<a class="card official" href="${esc(safeUrl(l.url))}" target="_blank" rel="noopener"><b>${esc(l.name)} ↗</b><small>${esc(l.note)}</small></a>`).join("");
-    const all = { ...S.sources, "Reference dataset": { status: "static", kind: "Elections & state govts", note: "as of " + C.reference.asOf } };
+    const all = { ...S.sources, "Reference dataset": { status: "static", kind: "State governments & seat counts", note: "as of " + C.reference.asOf } };
     el.innerHTML = Object.entries(all).map(([name, s]) => `
       <div class="card src"><div class="src-top"><span class="src-state ${s.status}"></span>${s.link ? `<a href="${esc(safeUrl(s.link))}" target="_blank" rel="noopener">${esc(name)}</a>` : esc(name)}</div>
       <small>${esc(s.kind || "")}</small>
       <small>${s.status === "ok" ? `${fmtNum(s.count)} records` : s.status === "fail" ? "Unavailable: " + esc(s.note || "error") : esc(s.note || "")}</small></div>`).join("");
+  }
+
+  /* ------------------------------------------------------ ElectionData.MY */
+  function parseCsv(text) {
+    const rows = []; let row = [], cur = "", q = false;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (q) { if (ch === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch; }
+      else if (ch === '"') q = true;
+      else if (ch === ",") { row.push(cur); cur = ""; }
+      else if (ch === "\n" || ch === "\r") { if (ch === "\r" && text[i + 1] === "\n") i++; row.push(cur); rows.push(row); row = []; cur = ""; }
+      else cur += ch;
+    }
+    if (cur || row.length) { row.push(cur); rows.push(row); }
+    const [head, ...body] = rows;
+    return body.filter((r) => r.length === head.length).map((r) => Object.fromEntries(head.map((h, i) => [h, r[i]])));
+  }
+  async function loadElectionSnapshot() {
+    try {
+      S.ed = await (await fetchWithTimeout(C.electionData.snapshot, 10000)).json();
+      setSource("ElectionData.MY", "static", { kind: "Election results (CC0)", note: `snapshot ${longDate(S.ed.generated)} · ${Object.keys(S.ed.states).length} states + GE`, link: C.electionData.site });
+    } catch (e) {
+      S.ed = null;
+      setSource("ElectionData.MY", "fail", { kind: "Election results (CC0)", note: "snapshot missing: " + e.message, link: C.electionData.site });
+    }
+  }
+  async function loadLiveByElections() {
+    try {
+      const [b, st] = await Promise.all([C.electionData.liveByElections, C.electionData.liveByElectionStats].map(async (u) => parseCsv(await (await fetchWithTimeout(u, 20000)).text())));
+      const stats = Object.fromEntries(st.map((r) => [r.date + "|" + r.seat, r]));
+      const blocOf = (r) => (["ALONE", ""].includes(r.coalition) ? r.party_on_ballot : r.coalition);
+      const list = b.filter((r) => r.result?.startsWith("won")).sort((x, y) => y.date.localeCompare(x.date)).slice(0, 12).map((r) => {
+        const x = stats[r.date + "|" + r.seat] || {};
+        return { date: r.date, seat: r.seat, state: r.state, winner: r.name, party: r.party_on_ballot, bloc: blocOf(r), votes_perc: +r.votes_perc || null, majority: +x.majority || null, turnout: +x.voter_turnout || null };
+      });
+      if (!list.length) throw new Error("no rows");
+      S.byel = list; S.byelLive = true;
+      setSource("ElectionData.MY — by-elections", "ok", { kind: "Live election results", count: b.length, link: C.electionData.site });
+    } catch (e) {
+      S.byel = S.ed?.byelections || []; S.byelLive = false;
+      setSource("ElectionData.MY — by-elections", "fail", { kind: "Live election results", note: e.message + (S.byel.length ? " (showing snapshot)" : ""), link: C.electionData.site });
+    }
+    renderByElections();
+  }
+  function renderByElections() {
+    const el = $("#byelTable"); if (!el) return;
+    const list = S.byel || [];
+    if (!list.length) { el.innerHTML = `<div class="chart-empty">By-election data unavailable right now.</div>`; return; }
+    el.innerHTML = `<table><thead><tr><th>Date</th><th>Seat</th><th>Winner</th><th>Vote %</th><th>Majority</th><th>Turnout</th></tr></thead><tbody>${list.slice(0, 8).map((r) => `
+      <tr><td>${esc(fmtDate(new Date(r.date)))}</td><td><b>${esc(r.seat)}</b><small>${esc(r.state)}</small></td>
+      <td><span class="pill" style="background:${coal(r.bloc).color}">${esc(r.party)}</span> ${esc(r.winner.replace(/\s*\(.*\)$/, ""))}</td>
+      <td>${r.votes_perc ? r.votes_perc.toFixed(1) + "%" : "—"}</td><td>${r.majority ? fmtNum(r.majority) : "—"}</td><td>${r.turnout ? r.turnout.toFixed(1) + "%" : "—"}</td></tr>`).join("")}</tbody></table>`;
+    const top = list[0];
+    $("#byelStat").textContent = top.seat.replace(/^[PN]\.\d+\s*/, "");
+    $("#byelStatSub").textContent = `${fmtDate(new Date(top.date))} · won by ${top.party}${S.byelLive ? "" : " (snapshot)"}`;
   }
 
   /* ---------------------------------------------------------------- init */
@@ -681,7 +826,7 @@
     $("#mapBanner").style.backgroundImage = `url('${C.images.map}')`;
     $("#photoCredit").href = C.images.credit;
     $("#refreshEvery").textContent = C.refreshMinutes;
-    $("#refNote").innerHTML = `Reference data (election results, state governments, seat counts) last verified <b>${esc(C.reference.asOf)}</b> and kept in <code>assets/js/config.js</code>. Live sections are fetched directly from the open sources above in your browser; nothing is stored on a server. Topic and state tags are assigned automatically by keyword rules and may occasionally mis-tag a story.`;
+    $("#refNote").innerHTML = `Election results come from <a href="${esc(C.electionData.site)}" target="_blank" rel="noopener">ElectionData.MY</a> (CC0): a snapshot in <code>data/electiondata.json</code> (rebuild with <code>python3 scripts/build_electiondata.py</code>) plus by-elections fetched live. Which bloc governs each state and seat counts were last verified <b>${esc(C.reference.asOf)}</b> and are kept in <code>assets/js/config.js</code>. Live sections are fetched directly from the open sources above in your browser; nothing is stored on a server. Topic and state tags are assigned automatically by keyword rules and may occasionally mis-tag a story.`;
     const sel = $("#stateFilter");
     [...C.states].sort((a, b) => a.name.localeCompare(b.name)).forEach((s) => sel.add(new Option(s.name, s.iso)));
     sel.onchange = () => { S.filter.state = sel.value; S.shown = 12; renderNews(); };
@@ -690,7 +835,12 @@
     $("#refreshBtn").onclick = () => loadLive();
     C.rssFeeds.forEach((f) => (S.sources[f.name] = { status: "pending", kind: "RSS news", note: "loading…", link: f.url }));
     renderSources(); updateKpis(); renderChips(); renderQuotes();
-    buildSlides();
+    loadElectionSnapshot().then(() => {
+      buildSlides(); updateNewsSlides(); if (S.tone) updateToneSlide(); if (S.econ.ur || S.econ.cpi) updateEconSlide();
+      updateKpis(); styleMap(); renderStateList();
+      if (S.selected) showState(S.selected);
+      loadLiveByElections();
+    });
     initMap().then(renderStateList);
     loadLive();
     setInterval(loadLive, C.refreshMinutes * 60 * 1000);

@@ -61,6 +61,14 @@ window.GW_CONFIG = {
   },
   // OpenDOSM / data.gov.my open API (CORS enabled, no key)
   dosm: "https://api.data.gov.my/data-catalogue",
+  // ElectionData.MY (CC0). data/electiondata.json is a snapshot built by
+  // scripts/build_electiondata.py; by-elections are also refreshed live.
+  electionData: {
+    snapshot: "data/electiondata.json",
+    liveByElections: "https://lake.electiondata.my/results_headline/headline_ballots_byelections.csv",
+    liveByElectionStats: "https://lake.electiondata.my/results_headline/headline_stats_byelections.csv",
+    site: "https://electiondata.my/data-catalogue",
+  },
 
   /* ---------- News classification ---------- */
   categories: [
@@ -86,7 +94,14 @@ window.GW_CONFIG = {
     GPS: { name: "Gabungan Parti Sarawak", color: "#f59e0b" },
     GRS: { name: "Gabungan Rakyat Sabah", color: "#8b5cf6" },
     WARISAN: { name: "Warisan", color: "#38bdf8" },
-    OTH: { name: "Others / Independents", color: "#94a3b8" },
+    UNITY: { name: "PH–BN unity pact", color: "#be185d" },
+    UPKO: { name: "UPKO", color: "#14b8a6" },
+    STAR: { name: "STAR", color: "#a3e635" },
+    KDM: { name: "KDM", color: "#fb923c" },
+    PBM: { name: "Parti Bangsa Malaysia", color: "#c084fc" },
+    GTA: { name: "Gerakan Tanah Air", color: "#78716c" },
+    BEBAS: { name: "Independents", color: "#cbd5e1" },
+    OTH: { name: "Others", color: "#94a3b8" },
     FT: { name: "Federal Territory (federal admin.)", color: "#64748b" },
   },
 
@@ -129,7 +144,7 @@ window.GW_CONFIG = {
     { iso: "MY-10", name: "Selangor", capital: "Shah Alam", region: "Central", par: 22, dun: 56, ruling: "PH", lastSE: "2023", pop: 7400, keys: ["Selangor", "Shah Alam", "Petaling Jaya", "Klang", "Subang"] },
     { iso: "MY-14", name: "Kuala Lumpur", capital: "Kuala Lumpur", region: "Central", par: 11, dun: 0, ruling: "FT", lastSE: "—", pop: 2010, keys: ["Kuala Lumpur", "DBKL"] },
     { iso: "MY-16", name: "Putrajaya", capital: "Putrajaya", region: "Central", par: 1, dun: 0, ruling: "FT", lastSE: "—", pop: 120, keys: ["Putrajaya"] },
-    { iso: "MY-05", name: "Negeri Sembilan", capital: "Seremban", region: "Central", par: 8, dun: 36, ruling: "PH", lastSE: "2023", pop: 1240, keys: ["Negeri Sembilan", "Seremban", "Port Dickson", "Nilai"] },
+    { iso: "MY-05", name: "Negeri Sembilan", capital: "Seremban", region: "Central", par: 8, dun: 36, ruling: "UNITY", rulingNote: "After the Aug 2026 election (BN 18, PH 11, PN 7) the PH–BN pact holds a majority; check which party now leads the state government.", lastSE: "2023", pop: 1240, keys: ["Negeri Sembilan", "Seremban", "Port Dickson", "Nilai"] },
     { iso: "MY-04", name: "Melaka", capital: "Melaka City", region: "South", par: 6, dun: 28, ruling: "BN", lastSE: "2021", pop: 1040, keys: ["Melaka", "Malacca"] },
     { iso: "MY-01", name: "Johor", capital: "Johor Bahru", region: "South", par: 26, dun: 56, ruling: "BN", lastSE: "2022", pop: 4130, keys: ["Johor", "Johor Bahru", "Iskandar", "Muar", "Batu Pahat"] },
     { iso: "MY-12", name: "Sabah", capital: "Kota Kinabalu", region: "Borneo", par: 25, dun: 73, ruling: "GRS", lastSE: "2025", pop: 3760, keys: ["Sabah", "Kota Kinabalu", "Sandakan", "Tawau"] },
