@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>GeoWatch Malaysia — Political Monitoring Dashboard</title>
+  <meta name="description" content="Live monitor of domestic political developments across Malaysia's 13 states and 3 federal territories, built on open data." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="vendor/leaflet.css" />
+  <link rel="stylesheet" href="assets/css/style.css" />
+</head>
+<body>
+  <!-- ===== Top bar ===== -->
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="#">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><path d="M2 12h20M12 2c3 3.5 3 16.5 0 20M12 2c-3 3.5-3 16.5 0 20" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+        </span>
+        <span>GeoWatch<b>Malaysia</b></span>
+      </a>
+      <nav class="nav">
+        <a href="#overview">Overview</a>
+        <a href="#insights">Insights</a>
+        <a href="#map">State Map</a>
+        <a href="#news">Live Feed</a>
+        <a href="#sources">Sources</a>
+      </nav>
+      <div class="status">
+        <span class="live-dot" id="liveDot"></span>
+        <span id="lastUpdated">Connecting…</span>
+        <button class="btn-icon" id="refreshBtn" title="Refresh now" aria-label="Refresh now">
+          <svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="ticker" aria-label="Latest headlines">
+      <span class="ticker-label">LATEST</span>
+      <div class="ticker-track"><div class="ticker-move" id="ticker"><span>Loading headlines from open sources…</span></div></div>
+    </div>
+  </header>
+
+  <!-- ===== Hero ===== -->
+  <section class="hero" id="overview">
+    <div class="hero-bg" id="heroBg"></div>
+    <div class="wrap hero-inner">
+      <div class="hero-copy">
+        <span class="eyebrow">Domestic Political Monitor · 13 States · 3 Federal Territories</span>
+        <h1>Malaysia's political landscape, <span>at a glance.</span></h1>
+        <p>Live headlines, media sentiment and official statistics from open sources — mapped by state and refreshed automatically every <span id="refreshEvery">15</span> minutes.</p>
+      </div>
+      <div class="kpis" id="kpis">
+        <div class="kpi"><span class="kpi-label">Prime Minister</span><span class="kpi-value" id="kpiPm">—</span><span class="kpi-sub" id="kpiPmSub"></span></div>
+        <div class="kpi"><span class="kpi-label">Dewan Rakyat</span><span class="kpi-value">222 <small>seats</small></span><span class="kpi-sub">112 needed for majority</span></div>
+        <div class="kpi"><span class="kpi-label">Parliament auto-dissolves</span><span class="kpi-value" id="kpiDissolve">—</span><span class="kpi-sub" id="kpiDissolveSub"></span></div>
+        <div class="kpi"><span class="kpi-label">Stories tracked (7 days)</span><span class="kpi-value" id="kpiStories">—</span><span class="kpi-sub" id="kpiStoriesSub">from open news feeds</span></div>
+        <div class="kpi"><span class="kpi-label">Media tone (GDELT)</span><span class="kpi-value" id="kpiTone">—</span><span class="kpi-sub" id="kpiToneSub">avg. last 7 days</span></div>
+        <div class="kpi"><span class="kpi-label">Unemployment</span><span class="kpi-value" id="kpiUr">—</span><span class="kpi-sub" id="kpiUrSub">OpenDOSM</span></div>
+      </div>
+    </div>
+  </section>
+
+  <main class="wrap">
+    <!-- ===== Insight slides ===== -->
+    <section class="section" id="insights">
+      <div class="section-head">
+        <div>
+          <h2>Data Insights</h2>
+          <p class="muted">Swipe or use the arrows · slides auto-advance every 8 s (hover to pause)</p>
+        </div>
+        <div class="slide-controls">
+          <button class="btn-icon" id="prevSlide" aria-label="Previous slide"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+          <span id="slideCounter" class="muted">1 / 1</span>
+          <button class="btn-icon" id="nextSlide" aria-label="Next slide"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+        </div>
+      </div>
+      <div class="slider" id="slider">
+        <div class="slides" id="slides"></div>
+      </div>
+      <div class="dots" id="dots"></div>
+    </section>
+
+    <!-- ===== Map ===== -->
+    <section class="section" id="map">
+      <div class="section-banner" id="mapBanner">
+        <div>
+          <h2>State-by-State Map</h2>
+          <p>Click any state for its profile and the latest stories mentioning it.</p>
+        </div>
+        <div class="seg" id="mapMetric" role="tablist">
+          <button data-metric="ruling" class="active">Ruling bloc</button>
+          <button data-metric="news">News activity</button>
+          <button data-metric="pop">Population</button>
+          <button data-metric="par">Parliament seats</button>
+        </div>
+      </div>
+      <div class="map-grid">
+        <div class="card map-card">
+          <div id="leafletMap" aria-label="Map of Malaysian states"></div>
+          <div class="legend" id="mapLegend"></div>
+        </div>
+        <aside class="card state-panel" id="statePanel">
+          <div class="state-empty">
+            <svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="10" r="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+            <h3>Select a state</h3>
+            <p class="muted">Choose a state on the map or from the list below.</p>
+          </div>
+          <div class="state-list" id="stateList"></div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ===== News ===== -->
+    <section class="section" id="news">
+      <div class="section-head">
+        <div>
+          <h2>Live Domestic Feed</h2>
+          <p class="muted" id="feedMeta">Aggregated from Malaysian outlets &amp; GDELT</p>
+        </div>
+        <div class="feed-tools">
+          <input type="search" id="search" placeholder="Search headlines…" aria-label="Search headlines" />
+          <select id="stateFilter" aria-label="Filter by state"><option value="">All states</option></select>
+        </div>
+      </div>
+      <div class="chips" id="chips"></div>
+      <div class="news-grid" id="newsGrid">
+        <div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>
+        <div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>
+      </div>
+      <div class="center"><button class="btn" id="moreBtn" hidden>Show more</button></div>
+    </section>
+
+    <!-- ===== Sources ===== -->
+    <section class="section" id="sources">
+      <div class="section-head"><div><h2>Open Sources &amp; Status</h2><p class="muted">Every number on this page traces back to one of these.</p></div></div>
+      <div class="sources-grid" id="sourcesGrid"></div>
+      <p class="note" id="refNote"></p>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <span>GeoWatch Malaysia · independent, non-partisan monitor built on open data.</span>
+      <span>Photos via <a id="photoCredit" href="https://unsplash.com" target="_blank" rel="noopener">Unsplash</a> · Map © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>, <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a> · Boundaries: Natural Earth</span>
+    </div>
+  </footer>
+
+  <script src="vendor/leaflet.js"></script>
+  <script src="vendor/chart.umd.min.js"></script>
+  <script src="assets/js/config.js"></script>
+  <script src="assets/js/app.js"></script>
+</body>
+</html>
