@@ -397,7 +397,7 @@
     addSlide({
       id: "states", tag: "Reference", title: "Who governs the states",
       text: `Parliamentary seats per state, coloured by the bloc leading the state government. ${Object.entries(blocCount).filter(([k]) => k !== "FT").map(([k, v]) => `${k === "UNITY" ? "PH–BN pact" : k}: ${v}`).join(" · ")}, plus 3 federal territories.`,
-      stat: `${C.states.filter((s) => s.ruling === "PN").length}<small>states led by the federal opposition (PN)</small>`, src: `State governments as of ${R.asOf}; NS updated for its Aug 2026 election`,
+      stat: `${C.states.filter((s) => s.ruling === "PN").length}<small>states led by the federal opposition (PN)</small>`, src: `State governments as of ${R.asOf}; Negeri Sembilan updated Dec 2026`,
       chart: () => ({
         type: "bar",
         data: { labels: states.map((s) => s.name), datasets: [{ label: "Parliament seats", data: states.map((s) => s.par), backgroundColor: states.map((s) => coal(s.ruling).color), borderRadius: 5 }] },
@@ -689,7 +689,7 @@
         <div class="sd-head">
           <button class="sd-back" id="sdBack">← All states</button>
           <h3>${esc(s.name)}</h3>
-          <div class="muted" style="font-size:.88rem">Capital: ${esc(s.capital)} · ${esc(s.region)}</div>
+          <div class="muted" style="font-size:.88rem">Capital: ${esc(s.capital)} · ${esc(s.region)}${s.mb ? ` · MB: ${esc(s.mb)}` : ""}</div>
           <span class="sd-badge" style="background:${c.color}">${esc(c.name)}</span>
         </div>
         <div class="sd-stats">

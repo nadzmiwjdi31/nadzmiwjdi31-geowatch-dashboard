@@ -55,7 +55,7 @@ python3 scripts/build_electiondata.py
 By-elections are fetched live in the browser on every page load, so new by-election results show up without a rebuild.
 
 ## Updating reference data
-Election results, state governments and seat counts live in **`assets/js/config.js`** (`reference` and `states`). They were last verified **June 2026**. Election *results* now come from ElectionData.MY. What still needs a manual check is which bloc leads each state government: in particular Negeri Sembilan after its Aug 2026 election, currently shown as "PH–BN unity pact". Image URLs, RSS feeds and topic keywords are in the same file.
+Election results, state governments and seat counts live in **`assets/js/config.js`** (`reference` and `states`). They were last verified **June 2026**. Election *results* now come from ElectionData.MY. Which bloc leads each state government is still set by hand in `config.js` (Negeri Sembilan updated Dec 2026: BN, MB Ismail Lassim). Image URLs, RSS feeds and topic keywords are in the same file.
 
 ## Structure
 ```

@@ -153,7 +153,7 @@ h2 { font-size: 1.5rem; font-weight: 750; }
 .sd-item { display: block; padding: 10px 0; border-top: 1px solid var(--line); color: var(--ink); font-size: .88rem; font-weight: 500; }
 .sd-item small { display: block; color: var(--muted); font-weight: 400; margin-top: 2px; }
 
-.sd-note { margin: 0 22px 10px; padding: 10px 12px; font-size: .8rem; color: #9d174d; background: #fdf2f8; border: 1px solid #fbcfe8; border-radius: 10px; }
+.sd-note { margin: 0 22px 10px; padding: 10px 12px; font-size: .8rem; color: #1e3a8a; background: var(--blue-soft); border: 1px solid #bfdbfe; border-radius: 10px; }
 .sd-block { padding: 4px 22px 14px; }
 .sd-block h4 { margin: 4px 0 8px; font-size: .74rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
 .seatbar { display: flex; height: 14px; border-radius: 7px; overflow: hidden; gap: 2px; background: #f1f5f9; }
