@@ -108,6 +108,7 @@ window.GW_CONFIG = {
   /* ---------- Reference data (review after elections) ---------- */
   reference: {
     asOf: "June 2026",
+    headsAsOf: "Dec 2026", // state heads of government, confirmed by the site owner
     pm: "Anwar Ibrahim",
     pmSince: "2022-11-24",
     parliamentFirstSitting: "2022-12-19", // 15th Parliament; dissolves automatically after 5 years
@@ -134,21 +135,21 @@ window.GW_CONFIG = {
      pop: population, thousands (approx. fallback — replaced live by OpenDOSM)
      keys: words used to tag news to the state                          */
   states: [
-    { iso: "MY-09", name: "Perlis", capital: "Kangar", region: "North", par: 3, dun: 15, ruling: "PN", lastSE: "2022", pop: 290, keys: ["Perlis", "Kangar"] },
-    { iso: "MY-02", name: "Kedah", capital: "Alor Setar", region: "North", par: 15, dun: 36, ruling: "PN", lastSE: "2023", pop: 2190, keys: ["Kedah", "Alor Setar", "Langkawi", "Sungai Petani"] },
-    { iso: "MY-07", name: "Penang", capital: "George Town", region: "North", par: 13, dun: 40, ruling: "PH", lastSE: "2023", pop: 1780, keys: ["Penang", "Pulau Pinang", "George Town", "Butterworth"] },
-    { iso: "MY-08", name: "Perak", capital: "Ipoh", region: "North", par: 24, dun: 59, ruling: "BN", lastSE: "2022", pop: 2550, keys: ["Perak", "Ipoh", "Taiping", "Teluk Intan"] },
-    { iso: "MY-03", name: "Kelantan", capital: "Kota Bharu", region: "East Coast", par: 14, dun: 45, ruling: "PN", lastSE: "2023", pop: 1900, keys: ["Kelantan", "Kota Bharu"] },
-    { iso: "MY-11", name: "Terengganu", capital: "Kuala Terengganu", region: "East Coast", par: 8, dun: 32, ruling: "PN", lastSE: "2023", pop: 1220, keys: ["Terengganu"] },
-    { iso: "MY-06", name: "Pahang", capital: "Kuantan", region: "East Coast", par: 14, dun: 42, ruling: "BN", lastSE: "2022", pop: 1630, keys: ["Pahang", "Kuantan", "Pekan", "Cameron Highlands"] },
-    { iso: "MY-10", name: "Selangor", capital: "Shah Alam", region: "Central", par: 22, dun: 56, ruling: "PH", lastSE: "2023", pop: 7400, keys: ["Selangor", "Shah Alam", "Petaling Jaya", "Klang", "Subang"] },
+    { iso: "MY-09", name: "Perlis", capital: "Kangar", region: "North", par: 3, dun: 15, ruling: "PN", headTitle: "Menteri Besar", mb: "Abu Bakar Hamzah (Bersatu)", lastSE: "2022", pop: 290, keys: ["Perlis", "Kangar"] },
+    { iso: "MY-02", name: "Kedah", capital: "Alor Setar", region: "North", par: 15, dun: 36, ruling: "PN", headTitle: "Menteri Besar", mb: "Muhammad Sanusi Md Nor (PAS)", lastSE: "2023", pop: 2190, keys: ["Kedah", "Alor Setar", "Langkawi", "Sungai Petani"] },
+    { iso: "MY-07", name: "Penang", capital: "George Town", region: "North", par: 13, dun: 40, ruling: "PH", headTitle: "Ketua Menteri", mb: "Chow Kon Yeow (DAP)", lastSE: "2023", pop: 1780, keys: ["Penang", "Pulau Pinang", "George Town", "Butterworth"] },
+    { iso: "MY-08", name: "Perak", capital: "Ipoh", region: "North", par: 24, dun: 59, ruling: "BN", headTitle: "Menteri Besar", mb: "Saarani Mohamad (UMNO)", lastSE: "2022", pop: 2550, keys: ["Perak", "Ipoh", "Taiping", "Teluk Intan"] },
+    { iso: "MY-03", name: "Kelantan", capital: "Kota Bharu", region: "East Coast", par: 14, dun: 45, ruling: "PN", headTitle: "Menteri Besar", mb: "Mohd Nassuruddin Daud (PAS)", lastSE: "2023", pop: 1900, keys: ["Kelantan", "Kota Bharu"] },
+    { iso: "MY-11", name: "Terengganu", capital: "Kuala Terengganu", region: "East Coast", par: 8, dun: 32, ruling: "PN", headTitle: "Menteri Besar", mb: "Ahmad Samsuri Mokhtar (PAS)", lastSE: "2023", pop: 1220, keys: ["Terengganu"] },
+    { iso: "MY-06", name: "Pahang", capital: "Kuantan", region: "East Coast", par: 14, dun: 42, ruling: "BN", headTitle: "Menteri Besar", mb: "Wan Rosdy Wan Ismail (UMNO)", lastSE: "2022", pop: 1630, keys: ["Pahang", "Kuantan", "Pekan", "Cameron Highlands"] },
+    { iso: "MY-10", name: "Selangor", capital: "Shah Alam", region: "Central", par: 22, dun: 56, ruling: "PH", headTitle: "Menteri Besar", mb: "Amirudin Shari (PKR)", lastSE: "2023", pop: 7400, keys: ["Selangor", "Shah Alam", "Petaling Jaya", "Klang", "Subang"] },
     { iso: "MY-14", name: "Kuala Lumpur", capital: "Kuala Lumpur", region: "Central", par: 11, dun: 0, ruling: "FT", lastSE: "—", pop: 2010, keys: ["Kuala Lumpur", "DBKL"] },
     { iso: "MY-16", name: "Putrajaya", capital: "Putrajaya", region: "Central", par: 1, dun: 0, ruling: "FT", lastSE: "—", pop: 120, keys: ["Putrajaya"] },
-    { iso: "MY-05", name: "Negeri Sembilan", capital: "Seremban", region: "Central", par: 8, dun: 36, ruling: "BN", mb: "Ismail Lassim (BN)", rulingNote: "After the Aug 2026 election (BN 18, PH 11, PN 7), forming the government stalled amid political instability involving the state's royal institution. The state is now led by BN, with Ismail Lassim as Menteri Besar.", lastSE: "2026", pop: 1240, keys: ["Negeri Sembilan", "Seremban", "Port Dickson", "Nilai"] },
-    { iso: "MY-04", name: "Melaka", capital: "Melaka City", region: "South", par: 6, dun: 28, ruling: "BN", lastSE: "2021", pop: 1040, keys: ["Melaka", "Malacca"] },
-    { iso: "MY-01", name: "Johor", capital: "Johor Bahru", region: "South", par: 26, dun: 56, ruling: "BN", lastSE: "2022", pop: 4130, keys: ["Johor", "Johor Bahru", "Iskandar", "Muar", "Batu Pahat"] },
-    { iso: "MY-12", name: "Sabah", capital: "Kota Kinabalu", region: "Borneo", par: 25, dun: 73, ruling: "GRS", lastSE: "2025", pop: 3760, keys: ["Sabah", "Kota Kinabalu", "Sandakan", "Tawau"] },
-    { iso: "MY-13", name: "Sarawak", capital: "Kuching", region: "Borneo", par: 31, dun: 82, ruling: "GPS", lastSE: "2021", pop: 2520, keys: ["Sarawak", "Kuching", "Miri", "Sibu", "Bintulu"] },
+    { iso: "MY-05", name: "Negeri Sembilan", capital: "Seremban", region: "Central", par: 8, dun: 36, ruling: "BN", headTitle: "Menteri Besar", mb: "Ismail Lassim (BN)", rulingNote: "After the Aug 2026 election (BN 18, PH 11, PN 7), forming the government stalled amid political instability involving the state's royal institution. The state is now led by BN, with Ismail Lassim as Menteri Besar.", lastSE: "2026", pop: 1240, keys: ["Negeri Sembilan", "Seremban", "Port Dickson", "Nilai"] },
+    { iso: "MY-04", name: "Melaka", capital: "Melaka City", region: "South", par: 6, dun: 28, ruling: "BN", headTitle: "Ketua Menteri", mb: "Ab Rauf Yusoh (UMNO)", lastSE: "2021", pop: 1040, keys: ["Melaka", "Malacca"] },
+    { iso: "MY-01", name: "Johor", capital: "Johor Bahru", region: "South", par: 26, dun: 56, ruling: "BN", headTitle: "Menteri Besar", mb: "Onn Hafiz Ghazi (UMNO)", lastSE: "2022", pop: 4130, keys: ["Johor", "Johor Bahru", "Iskandar", "Muar", "Batu Pahat"] },
+    { iso: "MY-12", name: "Sabah", capital: "Kota Kinabalu", region: "Borneo", par: 25, dun: 73, ruling: "GRS", headTitle: "Ketua Menteri", mb: "Hajiji Noor (GRS)", lastSE: "2025", pop: 3760, keys: ["Sabah", "Kota Kinabalu", "Sandakan", "Tawau"] },
+    { iso: "MY-13", name: "Sarawak", capital: "Kuching", region: "Borneo", par: 31, dun: 82, ruling: "GPS", headTitle: "Premier", mb: "Abang Johari Openg (GPS)", lastSE: "2021", pop: 2520, keys: ["Sarawak", "Kuching", "Miri", "Sibu", "Bintulu"] },
     { iso: "MY-15", name: "Labuan", capital: "Victoria", region: "Borneo", par: 1, dun: 0, ruling: "FT", lastSE: "—", pop: 100, keys: ["Labuan"] },
   ],
 };

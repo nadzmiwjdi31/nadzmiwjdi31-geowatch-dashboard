@@ -619,12 +619,13 @@
   }
   function tipHtml(s) {
     const n = stateMentions()[s.iso] || 0;
+    const head = s.mb ? `<br><span style="opacity:.75">${esc(s.headTitle || "MB")}: ${esc(s.mb)}</span>` : "";
     const line = S.metric === "pop" ? `Population: ${fmtNum(Math.round(popOf(s) * 1000))}`
       : S.metric === "par" ? `${s.par} parliamentary seats`
       : S.metric === "news" ? `${n} stories this week`
       : S.metric === "turnout" ? (turnoutOf(s) != null ? `Turnout ${turnoutOf(s).toFixed(1)}% · ${S.ed.states[s.iso].election}, ${monthYear(S.ed.states[s.iso].date)}` : "No state assembly (federal territory)")
       : coal(s.ruling).name;
-    return `<b>${esc(s.name)}</b>${esc(line)}`;
+    return `<b>${esc(s.name)}</b>${esc(line)}${head}`;
   }
   function styleMap() {
     if (!geoLayer) return;
@@ -689,7 +690,7 @@
         <div class="sd-head">
           <button class="sd-back" id="sdBack">← All states</button>
           <h3>${esc(s.name)}</h3>
-          <div class="muted" style="font-size:.88rem">Capital: ${esc(s.capital)} · ${esc(s.region)}${s.mb ? ` · MB: ${esc(s.mb)}` : ""}</div>
+          <div class="muted" style="font-size:.88rem">Capital: ${esc(s.capital)} · ${esc(s.region)}</div>${s.mb ? `<div class="sd-head-of">${esc(s.headTitle || "Menteri Besar")}: <b>${esc(s.mb)}</b></div>` : ""}
           <span class="sd-badge" style="background:${c.color}">${esc(c.name)}</span>
         </div>
         <div class="sd-stats">

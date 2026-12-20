@@ -143,6 +143,8 @@ h2 { font-size: 1.5rem; font-weight: 750; }
 .sd-head { padding: 20px 22px 16px; border-bottom: 1px solid var(--line); }
 .sd-back { border: 0; background: none; color: var(--blue-2); font: inherit; font-size: .85rem; padding: 0; cursor: pointer; margin-bottom: 8px; }
 .sd-head h3 { font-size: 1.35rem; }
+.sd-head-of { font-size: .88rem; color: var(--ink-2); margin-top: 4px; }
+.sd-head-of b { color: var(--navy); }
 .sd-badge { display: inline-flex; align-items: center; gap: 6px; font-size: .78rem; font-weight: 600; padding: 4px 10px; border-radius: 99px; margin-top: 8px; color: #fff; }
 .sd-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 16px 22px; }
 .sd-stat { background: #f8fafc; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
