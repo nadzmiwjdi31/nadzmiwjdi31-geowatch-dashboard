@@ -18,13 +18,37 @@ window.GW_CONFIG = {
   },
 
   /* ---------- Open news sources ---------- */
+  // publisher:true → always credit the feed name (site-scoped Google News queries)
   rssFeeds: [
+    { name: "Bernama", url: "https://news.google.com/rss/search?q=site:bernama.com+(politics+OR+minister+OR+parliament+OR+election)+when:7d&hl=en-MY&gl=MY&ceid=MY:en", publisher: true },
+    { name: "Astro Awani", url: "https://news.google.com/rss/search?q=site:astroawani.com+(politics+OR+minister+OR+parliament+OR+election)+when:7d&hl=en-MY&gl=MY&ceid=MY:en", publisher: true },
+    { name: "BFM 89.9", url: "https://news.google.com/rss/search?q=site:bfm.my+(politics+OR+minister+OR+parliament+OR+election+OR+analyst)+when:7d&hl=en-MY&gl=MY&ceid=MY:en", publisher: true },
+    { name: "SPR / Election Commission", url: "https://news.google.com/rss/search?q=(%22Election+Commission%22+OR+SPR+OR+%22Suruhanjaya+Pilihan+Raya%22)+Malaysia+when:7d&hl=en-MY&gl=MY&ceid=MY:en" },
     { name: "Free Malaysia Today", url: "https://www.freemalaysiatoday.com/category/nation/feed/" },
     { name: "Malay Mail", url: "https://www.malaymail.com/feed/rss/malaysia" },
     { name: "The Star", url: "https://www.thestar.com.my/rss/News/Nation" },
     { name: "Malaysiakini", url: "https://www.malaysiakini.com/rss/en/news.rss" },
-    { name: "Google News", url: "https://news.google.com/rss/search?q=Malaysia+(politics+OR+parliament+OR+minister+OR+election)&hl=en-MY&gl=MY&ceid=MY:en" },
+    { name: "Analyst commentary", url: "https://news.google.com/rss/search?q=Malaysia+politics+(analyst+OR+analysts+OR+%22political+scientist%22+OR+academic+OR+observer)+when:7d&hl=en-MY&gl=MY&ceid=MY:en", role: "analysis" },
+    { name: "Google News", url: "https://news.google.com/rss/search?q=Malaysia+(politics+OR+parliament+OR+minister+OR+election)+when:7d&hl=en-MY&gl=MY&ceid=MY:en" },
   ],
+  /* ---------- Official & reference portals (shown as quick links) ---------- */
+  officialLinks: [
+    { name: "MySPR — Semak Daftar Pemilih", url: "https://mysprsemak.spr.gov.my/", note: "Check your voter registration & polling station" },
+    { name: "Suruhanjaya Pilihan Raya (SPR)", url: "https://www.spr.gov.my/", note: "Official election results, schedules & notices" },
+    { name: "Parlimen Malaysia", url: "https://www.parlimen.gov.my/", note: "Hansard, bills & sitting calendar" },
+    { name: "Bernama", url: "https://www.bernama.com/en/politics/", note: "National news agency — politics desk" },
+    { name: "Astro Awani", url: "https://www.astroawani.com/berita-politik", note: "Political news & live coverage" },
+    { name: "BFM 89.9", url: "https://www.bfm.my/", note: "Analysis, interviews & podcasts" },
+    { name: "OpenDOSM", url: "https://open.dosm.gov.my/", note: "Official statistics" },
+  ],
+
+  /* ---------- Quote of the Week ----------
+     Quotes are extracted automatically from this week's coverage where a story
+     attributes a statement to an analyst / academic / observer. To pin a quote
+     manually, add an entry here (it is shown first), e.g.
+     { text: "…", who: "Name, Institution", source: "BFM 89.9", url: "https://…", date: "2026-12-18" } */
+  curatedQuotes: [],
+
   // CORS-friendly readers tried in order for each RSS feed.
   rssProxies: [
     (u) => ({ url: "https://api.rss2json.com/v1/api.json?rss_url=" + encodeURIComponent(u), type: "rss2json" }),
@@ -37,13 +61,21 @@ window.GW_CONFIG = {
   },
   // OpenDOSM / data.gov.my open API (CORS enabled, no key)
   dosm: "https://api.data.gov.my/data-catalogue",
+  // ElectionData.MY (CC0). data/electiondata.json is a snapshot built by
+  // scripts/build_electiondata.py; by-elections are also refreshed live.
+  electionData: {
+    snapshot: "data/electiondata.json",
+    liveByElections: "https://lake.electiondata.my/results_headline/headline_ballots_byelections.csv",
+    liveByElectionStats: "https://lake.electiondata.my/results_headline/headline_stats_byelections.csv",
+    site: "https://electiondata.my/data-catalogue",
+  },
 
   /* ---------- News classification ---------- */
   categories: [
     { id: "parliament", label: "Parliament", color: "#2563eb",
       re: /parliament|dewan rakyat|dewan negara|\bmps?\b|lawmaker|speaker|\bbill\b|tabled|amendment|parlimen/i },
     { id: "elections", label: "Elections", color: "#7c3aed",
-      re: /election|by-election|polls?\b|\bprn\b|\bpru\b|\bge1[6-9]\b|election commission|\bspr\b|voter|candidate|seat|campaign/i },
+      re: /pilihan raya|\bprk\b|election|by-election|polls?\b|\bprn\b|\bpru\b|\bge1[6-9]\b|election commission|\bspr\b|voter|candidate|seat|campaign/i },
     { id: "economy", label: "Economy & Budget", color: "#0891b2",
       re: /budget|ringgit|gdp|inflation|subsid|\btax|\bsst\b|ron95|diesel|economy|investment|bank negara|\bopr\b|tariff|trade|wage/i },
     { id: "governance", label: "Governance & Courts", color: "#dc2626",
@@ -62,13 +94,21 @@ window.GW_CONFIG = {
     GPS: { name: "Gabungan Parti Sarawak", color: "#f59e0b" },
     GRS: { name: "Gabungan Rakyat Sabah", color: "#8b5cf6" },
     WARISAN: { name: "Warisan", color: "#38bdf8" },
-    OTH: { name: "Others / Independents", color: "#94a3b8" },
+    UNITY: { name: "PH–BN unity pact", color: "#be185d" },
+    UPKO: { name: "UPKO", color: "#14b8a6" },
+    STAR: { name: "STAR", color: "#a3e635" },
+    KDM: { name: "KDM", color: "#fb923c" },
+    PBM: { name: "Parti Bangsa Malaysia", color: "#c084fc" },
+    GTA: { name: "Gerakan Tanah Air", color: "#78716c" },
+    BEBAS: { name: "Independents", color: "#cbd5e1" },
+    OTH: { name: "Others", color: "#94a3b8" },
     FT: { name: "Federal Territory (federal admin.)", color: "#64748b" },
   },
 
   /* ---------- Reference data (review after elections) ---------- */
   reference: {
     asOf: "June 2026",
+    headsAsOf: "Dec 2026", // state heads of government, confirmed by the site owner
     pm: "Anwar Ibrahim",
     pmSince: "2022-11-24",
     parliamentFirstSitting: "2022-12-19", // 15th Parliament; dissolves automatically after 5 years
@@ -95,21 +135,21 @@ window.GW_CONFIG = {
      pop: population, thousands (approx. fallback — replaced live by OpenDOSM)
      keys: words used to tag news to the state                          */
   states: [
-    { iso: "MY-09", name: "Perlis", capital: "Kangar", region: "North", par: 3, dun: 15, ruling: "PN", lastSE: "2022", pop: 290, keys: ["Perlis", "Kangar"] },
-    { iso: "MY-02", name: "Kedah", capital: "Alor Setar", region: "North", par: 15, dun: 36, ruling: "PN", lastSE: "2023", pop: 2190, keys: ["Kedah", "Alor Setar", "Langkawi", "Sungai Petani"] },
-    { iso: "MY-07", name: "Penang", capital: "George Town", region: "North", par: 13, dun: 40, ruling: "PH", lastSE: "2023", pop: 1780, keys: ["Penang", "Pulau Pinang", "George Town", "Butterworth"] },
-    { iso: "MY-08", name: "Perak", capital: "Ipoh", region: "North", par: 24, dun: 59, ruling: "BN", lastSE: "2022", pop: 2550, keys: ["Perak", "Ipoh", "Taiping", "Teluk Intan"] },
-    { iso: "MY-03", name: "Kelantan", capital: "Kota Bharu", region: "East Coast", par: 14, dun: 45, ruling: "PN", lastSE: "2023", pop: 1900, keys: ["Kelantan", "Kota Bharu"] },
-    { iso: "MY-11", name: "Terengganu", capital: "Kuala Terengganu", region: "East Coast", par: 8, dun: 32, ruling: "PN", lastSE: "2023", pop: 1220, keys: ["Terengganu"] },
-    { iso: "MY-06", name: "Pahang", capital: "Kuantan", region: "East Coast", par: 14, dun: 42, ruling: "BN", lastSE: "2022", pop: 1630, keys: ["Pahang", "Kuantan", "Pekan", "Cameron Highlands"] },
-    { iso: "MY-10", name: "Selangor", capital: "Shah Alam", region: "Central", par: 22, dun: 56, ruling: "PH", lastSE: "2023", pop: 7400, keys: ["Selangor", "Shah Alam", "Petaling Jaya", "Klang", "Subang"] },
+    { iso: "MY-09", name: "Perlis", capital: "Kangar", region: "North", par: 3, dun: 15, ruling: "PN", headTitle: "Menteri Besar", mb: "Abu Bakar Hamzah (Bersatu)", lastSE: "2022", pop: 290, keys: ["Perlis", "Kangar"] },
+    { iso: "MY-02", name: "Kedah", capital: "Alor Setar", region: "North", par: 15, dun: 36, ruling: "PN", headTitle: "Menteri Besar", mb: "Muhammad Sanusi Md Nor (PAS)", lastSE: "2023", pop: 2190, keys: ["Kedah", "Alor Setar", "Langkawi", "Sungai Petani"] },
+    { iso: "MY-07", name: "Penang", capital: "George Town", region: "North", par: 13, dun: 40, ruling: "PH", headTitle: "Ketua Menteri", mb: "Chow Kon Yeow (DAP)", lastSE: "2023", pop: 1780, keys: ["Penang", "Pulau Pinang", "George Town", "Butterworth"] },
+    { iso: "MY-08", name: "Perak", capital: "Ipoh", region: "North", par: 24, dun: 59, ruling: "BN", headTitle: "Menteri Besar", mb: "Saarani Mohamad (UMNO)", lastSE: "2022", pop: 2550, keys: ["Perak", "Ipoh", "Taiping", "Teluk Intan"] },
+    { iso: "MY-03", name: "Kelantan", capital: "Kota Bharu", region: "East Coast", par: 14, dun: 45, ruling: "PN", headTitle: "Menteri Besar", mb: "Mohd Nassuruddin Daud (PAS)", lastSE: "2023", pop: 1900, keys: ["Kelantan", "Kota Bharu"] },
+    { iso: "MY-11", name: "Terengganu", capital: "Kuala Terengganu", region: "East Coast", par: 8, dun: 32, ruling: "PN", headTitle: "Menteri Besar", mb: "Ahmad Samsuri Mokhtar (PAS)", lastSE: "2023", pop: 1220, keys: ["Terengganu"] },
+    { iso: "MY-06", name: "Pahang", capital: "Kuantan", region: "East Coast", par: 14, dun: 42, ruling: "BN", headTitle: "Menteri Besar", mb: "Wan Rosdy Wan Ismail (UMNO)", lastSE: "2022", pop: 1630, keys: ["Pahang", "Kuantan", "Pekan", "Cameron Highlands"] },
+    { iso: "MY-10", name: "Selangor", capital: "Shah Alam", region: "Central", par: 22, dun: 56, ruling: "PH", headTitle: "Menteri Besar", mb: "Amirudin Shari (PKR)", lastSE: "2023", pop: 7400, keys: ["Selangor", "Shah Alam", "Petaling Jaya", "Klang", "Subang"] },
     { iso: "MY-14", name: "Kuala Lumpur", capital: "Kuala Lumpur", region: "Central", par: 11, dun: 0, ruling: "FT", lastSE: "—", pop: 2010, keys: ["Kuala Lumpur", "DBKL"] },
     { iso: "MY-16", name: "Putrajaya", capital: "Putrajaya", region: "Central", par: 1, dun: 0, ruling: "FT", lastSE: "—", pop: 120, keys: ["Putrajaya"] },
-    { iso: "MY-05", name: "Negeri Sembilan", capital: "Seremban", region: "Central", par: 8, dun: 36, ruling: "PH", lastSE: "2023", pop: 1240, keys: ["Negeri Sembilan", "Seremban", "Port Dickson", "Nilai"] },
-    { iso: "MY-04", name: "Melaka", capital: "Melaka City", region: "South", par: 6, dun: 28, ruling: "BN", lastSE: "2021", pop: 1040, keys: ["Melaka", "Malacca"] },
-    { iso: "MY-01", name: "Johor", capital: "Johor Bahru", region: "South", par: 26, dun: 56, ruling: "BN", lastSE: "2022", pop: 4130, keys: ["Johor", "Johor Bahru", "Iskandar", "Muar", "Batu Pahat"] },
-    { iso: "MY-12", name: "Sabah", capital: "Kota Kinabalu", region: "Borneo", par: 25, dun: 73, ruling: "GRS", lastSE: "2025", pop: 3760, keys: ["Sabah", "Kota Kinabalu", "Sandakan", "Tawau"] },
-    { iso: "MY-13", name: "Sarawak", capital: "Kuching", region: "Borneo", par: 31, dun: 82, ruling: "GPS", lastSE: "2021", pop: 2520, keys: ["Sarawak", "Kuching", "Miri", "Sibu", "Bintulu"] },
+    { iso: "MY-05", name: "Negeri Sembilan", capital: "Seremban", region: "Central", par: 8, dun: 36, ruling: "BN", headTitle: "Menteri Besar", mb: "Ismail Lassim (BN)", rulingNote: "After the Aug 2026 election (BN 18, PH 11, PN 7), forming the government stalled amid political instability involving the state's royal institution. The state is now led by BN, with Ismail Lassim as Menteri Besar.", lastSE: "2026", pop: 1240, keys: ["Negeri Sembilan", "Seremban", "Port Dickson", "Nilai"] },
+    { iso: "MY-04", name: "Melaka", capital: "Melaka City", region: "South", par: 6, dun: 28, ruling: "BN", headTitle: "Ketua Menteri", mb: "Ab Rauf Yusoh (UMNO)", lastSE: "2021", pop: 1040, keys: ["Melaka", "Malacca"] },
+    { iso: "MY-01", name: "Johor", capital: "Johor Bahru", region: "South", par: 26, dun: 56, ruling: "BN", headTitle: "Menteri Besar", mb: "Onn Hafiz Ghazi (UMNO)", lastSE: "2022", pop: 4130, keys: ["Johor", "Johor Bahru", "Iskandar", "Muar", "Batu Pahat"] },
+    { iso: "MY-12", name: "Sabah", capital: "Kota Kinabalu", region: "Borneo", par: 25, dun: 73, ruling: "GRS", headTitle: "Ketua Menteri", mb: "Hajiji Noor (GRS)", lastSE: "2025", pop: 3760, keys: ["Sabah", "Kota Kinabalu", "Sandakan", "Tawau"] },
+    { iso: "MY-13", name: "Sarawak", capital: "Kuching", region: "Borneo", par: 31, dun: 82, ruling: "GPS", headTitle: "Premier", mb: "Abang Johari Openg (GPS)", lastSE: "2021", pop: 2520, keys: ["Sarawak", "Kuching", "Miri", "Sibu", "Bintulu"] },
     { iso: "MY-15", name: "Labuan", capital: "Victoria", region: "Borneo", par: 1, dun: 0, ruling: "FT", lastSE: "—", pop: 100, keys: ["Labuan"] },
   ],
 };
