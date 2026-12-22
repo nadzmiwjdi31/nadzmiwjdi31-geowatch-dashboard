@@ -32,19 +32,29 @@ python3 -m http.server 8000
 (Opening `index.html` directly via `file://` will block the GeoJSON fetch, so use a local server.)
 
 ## Deploy (GitHub Pages)
-Settings → Pages → Deploy from branch → select the branch and `/ (root)`.
+Settings → Pages → Source: **GitHub Actions**. `.github/workflows/site.yml` then runs the tests, collects fresh data and publishes, on every push to `main` and every 30 minutes. GitHub pauses scheduled runs after 60 days without repository activity; re-enable them in the Actions tab.
+
+"Deploy from a branch" also works, but there is no saved copy of the news, so each visitor's browser has to reach the feeds through public relays, which often fail.
+
+## Saved copy of live data
+`scripts/fetch_live.py` writes `data/live.json` (not committed): direct publisher feeds, GDELT, unemployment, CPI and population. If a source fails, its last good copy is kept with its original time. The page uses the copy when it is under 3 hours old and otherwise calls the source itself. Google News is not saved, because its feed terms limit it to personal feed readers.
+
+## Tests
+```bash
+node --test tests/*.test.cjs
+python3 -m unittest discover -s tests
+```
 
 ## Open data sources
 | Source | Used for |
 |---|---|
-| RSS: FMT, Malay Mail, The Star, Malaysiakini | Headlines, via the CORS readers rss2json / allorigins / codetabs |
-| Google News RSS, scoped to bernama.com, astroawani.com, bfm.my, plus SPR and analyst queries | Bernama, Astro Awani, BFM, Election Commission news, analyst quotes |
+| RSS: FMT, Malay Mail, Malaysiakini | Headlines, from the saved copy, or via the CORS readers rss2json / allorigins / codetabs |
+| Google News RSS, scoped to bernama.com, astroawani.com, bfm.my, thestar.com.my, plus SPR and analyst queries | Bernama, Astro Awani, BFM, The Star, Election Commission news, analyst quotes |
 | [MySPR](https://mysprsemak.spr.gov.my/), [SPR](https://www.spr.gov.my/), [Parlimen](https://www.parlimen.gov.my/) | Quick links to official portals (these have no public feed) |
 | [GDELT DOC 2.0 API](https://blog.gdeltproject.org/gdelt-doc-2-0-api-debuts/) | Article list and media tone timeline |
 | [OpenDOSM / data.gov.my API](https://developer.data.gov.my/) | Unemployment (`lfs_month`), CPI (`cpi_headline`), population (`population_state`) |
 | [ElectionData.MY](https://electiondata.my/data-catalogue) (CC0) | Federal, state and by-election results (`lake.electiondata.my` CSVs) |
 | [Natural Earth](https://www.naturalearthdata.com/) | State boundaries (public domain, bundled in `data/`) |
-| OpenStreetMap / CARTO | Basemap tiles |
 | Unsplash | Photography |
 
 ## Refreshing election data
@@ -55,14 +65,17 @@ python3 scripts/build_electiondata.py
 By-elections are fetched live in the browser on every page load, so new by-election results show up without a rebuild.
 
 ## Updating reference data
-Election results, state governments and seat counts live in **`assets/js/config.js`** (`reference` and `states`). They were last verified **June 2026**. Election *results* now come from ElectionData.MY. Which bloc leads each state government is still set by hand in `config.js` (Negeri Sembilan updated Dec 2026: BN, MB Ismail Lassim). Each state's head of government (`headTitle`, `mb`) was confirmed in Dec 2026 and is shown in the state panel and map tooltip. Image URLs, RSS feeds and topic keywords are in the same file.
+Election *results* come from ElectionData.MY. The federal note, the bloc leading each state and each head of government are set by hand in **`assets/js/config.js`**. Every state carries its own source link (`mbUrl`) and check date (`mbAsOf`), shown in the state panel. When you change a name, change both. The tests fail if a source is missing or an election year disagrees with ElectionData.MY.
 
 ## Structure
 ```
 index.html
 assets/css/style.css
 assets/js/config.js   ← sources, images, reference data
-assets/js/app.js      ← fetching, classification, slides, map, feed
+assets/js/lib.js      ← tagging and status rules (tested)
+assets/js/app.js      ← fetching, slides, map, feed
+scripts/              ← data builders (standard-library Python)
+tests/
 data/malaysia-states.geojson
 vendor/               ← Leaflet 1.9.4, Chart.js 4 (MIT/BSD licences included)
 ```

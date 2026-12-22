@@ -61,10 +61,11 @@ def summarise(ballots, stats, election, date_from=None):
     contested = [r for r in st if num(r["voters_total"]) and num(r["ballots_issued"])]
     voters = sum(num(r["voters_total"]) for r in contested)
     issued = sum(num(r["ballots_issued"]) for r in contested)
-    dates = sorted({r["date"] for r in rows})
+    # Main polling day: a seat postponed to a later date must not re-date the whole election.
+    dates = Counter(r["date"] for r in rows).most_common(1)
     return {
         "election": election,
-        "date": dates[-1] if dates else None,
+        "date": dates[0][0] if dates else None,
         "seats_total": sum(seats.values()),
         "seats": dict(seats.most_common()),
         "vote_share": {k: round(v / total_votes * 100, 2) for k, v in votes.most_common() if v / total_votes >= 0.005},

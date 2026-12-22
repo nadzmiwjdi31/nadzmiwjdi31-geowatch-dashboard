@@ -31,7 +31,7 @@
       </nav>
       <div class="status">
         <span class="live-dot" id="liveDot"></span>
-        <span id="lastUpdated">Connecting…</span>
+        <span id="lastUpdated" role="status">Connecting…</span>
         <button class="btn-icon" id="refreshBtn" title="Refresh now" aria-label="Refresh now">
           <svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
@@ -77,7 +77,7 @@
           <button class="btn-icon" id="nextSlide" aria-label="Next slide"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
         </div>
       </div>
-      <div class="slider" id="slider">
+      <div class="slider" id="slider" tabindex="0" role="region" aria-label="Data slides. Use the left and right arrow keys.">
         <div class="slides" id="slides"></div>
       </div>
       <div class="dots" id="dots"></div>
@@ -104,8 +104,8 @@
           <h2>State-by-State Map</h2>
           <p>Click any state for its profile and the latest stories mentioning it.</p>
         </div>
-        <div class="seg" id="mapMetric" role="tablist">
-          <button data-metric="ruling" class="active">Ruling bloc</button>
+        <div class="seg" id="mapMetric" role="group" aria-label="Map view">
+          <button data-metric="ruling" class="active" aria-pressed="true">Ruling bloc</button>
           <button data-metric="news">News activity</button>
           <button data-metric="pop">Population</button>
           <button data-metric="par">Parliament seats</button>
@@ -161,13 +161,14 @@
   <footer class="footer">
     <div class="wrap footer-inner">
       <span>GeoWatch Malaysia · independent, non-partisan monitor built on open data.</span>
-      <span>Photos via <a id="photoCredit" href="https://unsplash.com" target="_blank" rel="noopener">Unsplash</a> · Map © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>, <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a> · Boundaries: Natural Earth</span>
+      <span>Photos via <a id="photoCredit" href="https://unsplash.com" target="_blank" rel="noopener">Unsplash</a> · Boundaries: Natural Earth</span>
     </div>
   </footer>
 
   <script src="vendor/leaflet.js"></script>
   <script src="vendor/chart.umd.min.js"></script>
   <script src="assets/js/config.js"></script>
+  <script src="assets/js/lib.js"></script>
   <script src="assets/js/app.js"></script>
 </body>
 </html>

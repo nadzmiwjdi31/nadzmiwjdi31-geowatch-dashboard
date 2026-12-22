@@ -2,6 +2,7 @@
 (() => {
   "use strict";
   const C = window.GW_CONFIG;
+  const LIB = window.GW_LIB;
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const stateByIso = Object.fromEntries(C.states.map((s) => [s.iso, s]));
@@ -14,6 +15,9 @@
     volume: null,
     econ: { ur: null, cpi: null },
     pop: null, // iso -> thousands
+    popYear: null,
+    live: null, // saved copy from data/live.json
+    newsDone: false, // true once every news source has answered or failed
     filter: { cat: "", q: "", state: "" },
     shown: 12,
     metric: "ruling",
@@ -47,15 +51,8 @@
   const gdeltDate = (s) => new Date(s.replace(/(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z?/, "$1-$2-$3T$4:$5:$6Z"));
 
   /* ------------------------------------------------------------- classify */
-  const stateRes = C.states.map((s) => ({ iso: s.iso, re: new RegExp("\\b(" + s.keys.map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")\\b", "i") }));
-  function classify(a) {
-    const text = a.title + " " + (a.desc || "");
-    a.cats = C.categories.filter((c) => c.re.test(text)).map((c) => c.id);
-    a.states = stateRes.filter((s) => s.re.test(text)).map((s) => s.iso);
-    // "KL" alone is ambiguous in titles; only count explicit names (handled by keys).
-    return a;
-  }
-  const normTitle = (t) => t.toLowerCase().replace(/\s+-\s+[^-]+$/, "").replace(/[^a-z0-9 ]/g, "").replace(/\s+/g, " ").trim().slice(0, 90);
+  const classify = LIB.makeClassifier(C.categories, C.states);
+  const normTitle = LIB.normTitle;
 
   /* ------------------------------------------------------- analyst quotes */
   const ROLE = "(?:political\\s+)?(?:analysts?|scientists?|observers?|academics?|commentators?|experts?|lecturers?|professors?|pundits?|researchers?)";
@@ -107,7 +104,7 @@
     const quotes = [...curated, ...extractQuotes(S.articles).map((q) => ({ ...q, curated: false }))].slice(0, 5);
     curated.forEach((q) => (q.direct = true));
     if (!quotes.length) {
-      el.innerHTML = `<div class="quote-main"><span class="quote-mark">“</span><p class="quote-text quote-empty">${S.articles.length ? "No analyst quotes found in this week's coverage yet. This section fills automatically when outlets publish commentary attributed to analysts, academics or observers." : "Scanning this week's coverage for analyst commentary…"}</p></div>`;
+      el.innerHTML = `<div class="quote-main"><span class="quote-mark">“</span><p class="quote-text quote-empty">${S.articles.length ? "No analyst quotes found in this week's coverage yet. This section fills automatically when outlets publish commentary attributed to analysts, academics or observers." : S.newsDone ? "News sources could not be reached, so there are no quotes to show right now." : "Scanning this week's coverage for analyst commentary…"}</p></div>`;
       $("#quoteMore").innerHTML = ""; return;
     }
     const [top, ...rest] = quotes;
@@ -207,20 +204,34 @@
       }).filter(Boolean).slice(-24);
     } catch (e) { S.econ.cpi = null; }
   }
-  async function loadPopulation() {
-    const rows = await dosm("population_state", "&sort=-date&limit=3000");
-    const latest = {};
-    rows.forEach((r) => {
-      const overall = (!r.sex || /both|overall/i.test(r.sex)) && (!r.age || /overall/i.test(r.age)) && (!r.ethnicity || /overall/i.test(r.ethnicity));
-      if (!overall || r.population == null) return;
-      const st = C.states.find((s) => s.name.toLowerCase() === String(r.state).toLowerCase().replace("w.p. ", "").replace("pulau pinang", "penang"));
-      if (!st) return;
-      if (!latest[st.iso] || r.date > latest[st.iso].date) latest[st.iso] = { date: r.date, v: +r.population };
+  function setPopulation(rows, date) {
+    const pop = {};
+    Object.entries(rows).forEach(([name, v]) => {
+      const st = C.states.find((x) => x.name.toLowerCase() === name.toLowerCase().replace("w.p. ", "").replace("pulau pinang", "penang"));
+      if (st) pop[st.iso] = +v;
     });
-    if (Object.keys(latest).length < 10) throw new Error("incomplete");
-    S.pop = Object.fromEntries(Object.entries(latest).map(([k, v]) => [k, v.v]));
-    S.popYear = Object.values(latest)[0].date.slice(0, 4);
+    if (Object.keys(pop).length < C.states.length) throw new Error("incomplete");
+    S.pop = pop; S.popYear = date.slice(0, 4);
   }
+  async function loadPopulation() {
+    const rows = await dosm("population_state", "&filter=overall_age@age,overall_sex@sex,overall_ethnicity@ethnicity&sort=-date&limit=40");
+    const date = rows.reduce((m, r) => (r.date > m ? r.date : m), "");
+    setPopulation(Object.fromEntries(rows.filter((r) => r.date === date).map((r) => [r.state, r.population])), date);
+  }
+
+  /* Saved copy, collected on a schedule by scripts/fetch_live.py */
+  const section = (name) => {
+    const x = S.live?.sections?.[name];
+    return x && LIB.isFresh(x.fetched, C.live.maxAgeHours) ? x : null;
+  };
+  const timeNote = (x) => `collected ${ago(new Date(x.fetched))}`;
+  async function loadSaved() {
+    try {
+      const r = await fetch(C.live.url, { cache: "no-cache" });
+      if (r.ok) S.live = await r.json();
+    } catch (e) { S.live = S.live || null; } // the browser then calls the sources itself
+  }
+  const revive = (list) => list.map((a) => ({ ...a, date: new Date(a.date) }));
 
   function setSource(name, status, extra = {}) { S.sources[name] = { ...(S.sources[name] || {}), status, ...extra }; renderSources(); }
 
@@ -230,49 +241,67 @@
     if (loading) return;
     loading = true;
     $("#refreshBtn").classList.add("spin");
-    const collected = [];
+    await loadSaved();
 
-    const feedJobs = C.rssFeeds.map(async (f) => {
+    const newsJob = async (name, key, kind, link, load) => {
+      const meta = { kind, link, news: true };
+      const x = key && section(key);
       try {
-        const items = await loadFeed(f);
-        collected.push(...items);
-        setSource(f.name, "ok", { kind: "RSS news", count: items.length, link: f.url });
-      } catch (e) { setSource(f.name, "fail", { kind: "RSS news", note: e.message, link: f.url }); }
-    });
-
-    // GDELT allows ~1 request / 5 s — run sequentially in the background.
+        const items = x ? revive(x.data) : await load();
+        ingest(items);
+        setSource(name, "ok", { ...meta, count: items.length, note: x ? timeNote(x) : "" });
+      } catch (e) {
+        const old = key && S.live?.sections?.[key]; // older than we like, but dated and better than nothing
+        if (old) { ingest(revive(old.data)); setSource(name, "stale", { ...meta, note: timeNote(old) }); }
+        else setSource(name, "fail", { ...meta, note: e.message });
+      }
+    };
+    const feedJobs = C.rssFeeds.map((f) => newsJob(f.name, f.snapshot && "feed:" + f.name, "RSS news", f.url, () => loadFeed(f)));
+    const gdeltLink = "https://www.gdeltproject.org/";
     const gdeltJob = (async () => {
+      const saved = section("gdelt");
+      await newsJob("GDELT DOC 2.0", "gdelt", "Global news index", gdeltLink, loadGdeltArticles);
+      const x = section("tone"), old = S.live?.sections?.tone;
+      const points = (d) => d.map((p) => ({ date: new Date(p.date), value: p.value }));
       try {
-        const items = await loadGdeltArticles();
-        collected.push(...items);
-        setSource("GDELT DOC 2.0", "ok", { kind: "Global news index", count: items.length, link: "https://www.gdeltproject.org/" });
-      } catch (e) { setSource("GDELT DOC 2.0", "fail", { kind: "Global news index", note: e.message, link: "https://www.gdeltproject.org/" }); }
-      await sleep(5500);
-      try { S.tone = await loadGdeltTimeline("timelinetone"); setSource("GDELT Tone", "ok", { kind: "Media sentiment", count: S.tone.length, link: "https://www.gdeltproject.org/" }); }
-      catch (e) { setSource("GDELT Tone", "fail", { kind: "Media sentiment", note: e.message, link: "https://www.gdeltproject.org/" }); }
+        if (x) S.tone = points(x.data);
+        else { if (!saved) await sleep(5500); S.tone = await loadGdeltTimeline("timelinetone"); } // GDELT allows ~1 request / 5 s
+        setSource("GDELT Tone", "ok", { kind: "Media sentiment", count: S.tone.length, link: gdeltLink, note: x ? timeNote(x) : "" });
+      } catch (e) {
+        if (old) S.tone = points(old.data);
+        setSource("GDELT Tone", old ? "stale" : "fail", { kind: "Media sentiment", link: gdeltLink, note: old ? timeNote(old) : e.message });
+      }
       updateToneSlide(); updateKpis();
     })();
 
     const dosmJob = (async () => {
-      try { await loadEconomy(); setSource("OpenDOSM — Labour & CPI", "ok", { kind: "Official statistics", count: (S.econ.ur?.length || 0), link: "https://open.dosm.gov.my/" }); }
-      catch (e) { setSource("OpenDOSM — Labour & CPI", "fail", { kind: "Official statistics", note: e.message, link: "https://open.dosm.gov.my/" }); }
-      try { await loadPopulation(); setSource("data.gov.my — Population", "ok", { kind: "Official statistics", count: Object.keys(S.pop).length, link: "https://data.gov.my/" }); }
-      catch (e) { setSource("data.gov.my — Population", "static", { kind: "Official statistics", note: "using built-in estimates", link: "https://data.gov.my/" }); }
+      const econ = { kind: "Official statistics", link: "https://open.dosm.gov.my/" }, pop = { kind: "Official statistics", link: "https://data.gov.my/" };
+      const useEcon = (d) => { const f = (l) => l.map((r) => ({ date: new Date(r.date), value: r.value })); S.econ = { ur: f(d.ur), cpi: f(d.cpi) }; };
+      // Monthly and yearly figures: a saved copy of any age beats a call from every visitor.
+      const e0 = S.live?.sections?.economy, p0 = S.live?.sections?.population;
+      try {
+        if (e0) useEcon(e0.data); else await loadEconomy();
+        setSource("OpenDOSM — Labour & CPI", "ok", { ...econ, count: S.econ.ur?.length || 0, note: e0 ? timeNote(e0) : "" });
+      } catch (e) { setSource("OpenDOSM — Labour & CPI", "fail", { ...econ, note: e.message }); }
+      try {
+        if (p0) setPopulation(p0.data.states, p0.data.date); else await loadPopulation();
+        setSource("data.gov.my — Population", "ok", { ...pop, count: Object.keys(S.pop).length, note: `${S.popYear} estimates` });
+      } catch (e) { setSource("data.gov.my — Population", "static", { ...pop, note: "using built-in estimates" }); }
       updateEconSlide(); updateKpis(); styleMap(); renderStateList();
       if (S.selected) showState(S.selected);
     })();
 
-    await Promise.allSettled(feedJobs);
-    ingest(collected.splice(0)); // render news as soon as RSS is in
-    await gdeltJob;
-    ingest(collected.splice(0));
-    await dosmJob;
+    await Promise.allSettled([...feedJobs, gdeltJob, dosmJob]);
+    loading = false;
+    S.newsDone = true;
+    renderNews(); renderTicker(); renderQuotes(); updateNewsSlides(); updateKpis();
+    if (S.selected) showState(S.selected);
 
     $("#refreshBtn").classList.remove("spin");
-    const ok = Object.values(S.sources).filter((s) => s.status === "ok").length;
-    $("#liveDot").className = "live-dot " + (ok ? "on" : "warn");
-    $("#lastUpdated").textContent = (ok ? "Updated " : "Offline · tried ") + new Date().toLocaleTimeString("en-MY", { hour: "2-digit", minute: "2-digit" });
-    loading = false;
+    const h = LIB.newsHealth(S.sources);
+    const at = new Date().toLocaleTimeString("en-MY", { hour: "2-digit", minute: "2-digit" });
+    $("#liveDot").className = "live-dot " + (h.level === "on" ? "on" : "warn");
+    $("#lastUpdated").textContent = h.level === "off" ? `News offline · tried ${at}` : `Updated ${at}${h.level === "partial" ? ` · ${h.ok} of ${h.total} news sources` : ""}`;
   }
 
   function ingest(items) {
@@ -304,10 +333,10 @@
     const dis = new Date(R.parliamentFirstSitting); dis.setFullYear(dis.getFullYear() + 5);
     const days = Math.ceil((dis - Date.now()) / 864e5);
     $("#kpiDissolve").textContent = fmtDate(dis);
-    $("#kpiDissolveSub").textContent = days > 0 ? `in ${days} days · GE16 within 60 days after` : "deadline passed — check status";
+    $("#kpiDissolveSub").textContent = days > 0 ? `in ${days} days, then GE16 within 60` : "deadline passed — check status";
     $("#kpiStories").textContent = S.articles.length ? fmtNum(S.articles.length) : "—";
     const nsrc = new Set(S.articles.map((a) => a.source)).size;
-    $("#kpiStoriesSub").textContent = S.articles.length ? `from ${nsrc} publishers` : "awaiting feeds";
+    $("#kpiStoriesSub").textContent = S.articles.length ? `from ${nsrc} publishers` : S.newsDone ? "news sources offline" : "awaiting feeds";
     if (S.tone?.length) {
       const last = S.tone.slice(-7); const avg = last.reduce((s, d) => s + d.value, 0) / last.length;
       const el = $("#kpiTone"); el.textContent = (avg > 0 ? "+" : "") + avg.toFixed(2);
@@ -324,7 +353,7 @@
   /* -------------------------------------------------------------- ticker */
   function renderTicker() {
     const top = S.articles.slice(0, 20);
-    if (!top.length) return;
+    if (!top.length) { if (S.newsDone) $("#ticker").innerHTML = "<span>Headlines are unavailable right now. Election and state data below still work.</span>"; return; }
     const html = top.map((a) => `<a href="${esc(safeUrl(a.link))}" target="_blank" rel="noopener">${esc(a.title)} <span style="opacity:.6">· ${esc(a.source)}</span></a>`).join("");
     $("#ticker").innerHTML = html + html; // duplicated for seamless loop
   }
@@ -365,7 +394,7 @@
 
     addSlide({
       id: "parl", tag: ED ? "Data" : "Reference", title: "Dewan Rakyat composition",
-      text: `Seats won by each bloc at ${fed.election} (${monthYear(fed.date)}). No bloc reached 112 alone, so PH, BN, GPS and GRS formed the unity government. This shows the election result: MPs who changed sides afterwards are not reflected.`,
+      text: `Seats won by each bloc at ${fed.election} (${monthYear(fed.date)}). No bloc reached 112 alone. ${R.federalNote} This shows the election result: MPs who changed sides afterwards are not reflected.`,
       stat: `${govSeats}<small>seats won by PH, BN, GPS and GRS combined (of ${fed.seats_total})</small>`, src: edSrc,
       chart: () => ({
         type: "doughnut",
@@ -397,7 +426,7 @@
     addSlide({
       id: "states", tag: "Reference", title: "Who governs the states",
       text: `Parliamentary seats per state, coloured by the bloc leading the state government. ${Object.entries(blocCount).filter(([k]) => k !== "FT").map(([k, v]) => `${k === "UNITY" ? "PH–BN pact" : k}: ${v}`).join(" · ")}, plus 3 federal territories.`,
-      stat: `${C.states.filter((s) => s.ruling === "PN").length}<small>states led by the federal opposition (PN)</small>`, src: `State governments as of ${R.asOf}; Negeri Sembilan updated Dec 2026`,
+      stat: `${C.states.filter((s) => s.ruling === "PN").length}<small>states led by PN</small>`, src: `State governments as of ${R.asOf}`,
       chart: () => ({
         type: "bar",
         data: { labels: states.map((s) => s.name), datasets: [{ label: "Parliament seats", data: states.map((s) => s.par), backgroundColor: states.map((s) => coal(s.ruling).color), borderRadius: 5 }] },
@@ -519,7 +548,10 @@
   }
   function updateNewsSlides() {
     if (!charts.topics) return;
-    if (!S.articles.length) return;
+    if (!S.articles.length) {
+      if (S.newsDone) ["topics", "mentions"].forEach((id) => markFailed(id, "News sources are unreachable right now. Will retry on the next refresh."));
+      return;
+    }
     const counts = C.categories.map((c) => S.articles.filter((a) => a.cats.includes(c.id)).length);
     setLive("topics", C.categories.map((c) => c.label), [{ data: counts }]);
     const mx = counts.indexOf(Math.max(...counts));
@@ -546,20 +578,24 @@
     const go = (k) => {
       i = (k + n) % n;
       track.style.transform = `translateX(-${i * 100}%)`;
-      $$("#dots button").forEach((b, j) => b.classList.toggle("active", j === i));
+      $$("#dots button").forEach((b, j) => { b.classList.toggle("active", j === i); b.setAttribute("aria-current", j === i ? "true" : "false"); });
+      [...track.children].forEach((el, j) => (el.inert = j !== i));
       $("#slideCounter").textContent = `${i + 1} / ${n}`;
     };
-    const play = () => { clearInterval(timer); timer = setInterval(() => go(i + 1), 8000); };
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const play = () => { clearInterval(timer); if (!still) timer = setInterval(() => go(i + 1), 8000); };
     $("#prevSlide").onclick = () => { go(i - 1); play(); };
     $("#nextSlide").onclick = () => { go(i + 1); play(); };
     $$("#dots button").forEach((b, j) => (b.onclick = () => { go(j); play(); }));
     const slider = $("#slider");
     slider.addEventListener("mouseenter", () => clearInterval(timer));
     slider.addEventListener("mouseleave", play);
+    slider.addEventListener("focusin", () => clearInterval(timer));
+    slider.addEventListener("focusout", play);
     let x0 = null;
     slider.addEventListener("touchstart", (e) => (x0 = e.touches[0].clientX), { passive: true });
     slider.addEventListener("touchend", (e) => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 40) { go(i + (dx < 0 ? 1 : -1)); play(); } x0 = null; });
-    document.addEventListener("keydown", (e) => { if (e.target.matches("input, select")) return; if (e.key === "ArrowRight") go(i + 1); if (e.key === "ArrowLeft") go(i - 1); });
+    slider.addEventListener("keydown", (e) => { if (e.key === "ArrowRight") go(i + 1); if (e.key === "ArrowLeft") go(i - 1); });
     go(0); play();
   }
 
@@ -591,9 +627,8 @@
 
   async function initMap() {
     map = L.map("leafletMap", { zoomSnap: 0.25, scrollWheelZoom: false, attributionControl: true }).setView([4.2, 109.5], 5.5);
-    L.tileLayer("https://{s}.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}{r}.png", {
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>', subdomains: "abcd", maxZoom: 12,
-    }).addTo(map);
+    // No tile background: CARTO now needs a key, and the state shapes carry all the information.
+    map.attributionControl.addAttribution('Boundaries: <a href="https://www.naturalearthdata.com/">Natural Earth</a>');
     try {
       const gj = await (await fetch("data/malaysia-states.geojson")).json();
       geoLayer = L.geoJSON(gj, {
@@ -613,7 +648,7 @@
     } catch (e) { setSource("Natural Earth boundaries", "fail", { kind: "Map geometry", note: e.message }); }
     renderLegend();
     $$("#mapMetric button").forEach((b) => (b.onclick = () => {
-      $$("#mapMetric button").forEach((x) => x.classList.toggle("active", x === b));
+      $$("#mapMetric button").forEach((x) => { x.classList.toggle("active", x === b); x.setAttribute("aria-pressed", x === b); });
       S.metric = b.dataset.metric; styleMap(); renderStateList();
     }));
   }
@@ -644,7 +679,7 @@
       return;
     }
     const max = Math.max(...C.states.map(metricValue));
-    const title = { news: "Stories this week", pop: "Population ('000)", par: "Dewan Rakyat seats" }[S.metric];
+    const title = { news: "Stories this week", pop: `Population ('000)${S.popYear ? ", " + S.popYear : ""}`, par: "Dewan Rakyat seats" }[S.metric];
     el.innerHTML = `<h4>${title}</h4><div class="legend-ramp" style="background:linear-gradient(90deg,${ramp.join(",")})"></div><div class="legend-ends"><span>0</span><span>${fmtNum(max)}</span></div>`;
   }
   function renderStateList() {
@@ -690,20 +725,20 @@
         <div class="sd-head">
           <button class="sd-back" id="sdBack">← All states</button>
           <h3>${esc(s.name)}</h3>
-          <div class="muted" style="font-size:.88rem">Capital: ${esc(s.capital)} · ${esc(s.region)}</div>${s.mb ? `<div class="sd-head-of">${esc(s.headTitle || "Menteri Besar")}: <b>${esc(s.mb)}</b></div>` : ""}
+          <div class="muted" style="font-size:.88rem">Capital: ${esc(s.capital)} · ${esc(s.region)}</div>${s.mb ? `<div class="sd-head-of">${esc(s.headTitle || "Menteri Besar")}: <b>${esc(s.mb)}</b> <a class="cite" href="${esc(safeUrl(s.mbUrl))}" target="_blank" rel="noopener">source, ${esc(s.mbAsOf)}</a></div>` : ""}
           <span class="sd-badge" style="background:${c.color}">${esc(c.name)}</span>
         </div>
         <div class="sd-stats">
-          <div class="sd-stat"><span>Population</span><b>${fmtNum(Math.round(popOf(s) * 1000))}</b></div>
+          <div class="sd-stat"><span>Population${S.popYear ? ", " + S.popYear : ""}</span><b>${fmtNum(Math.round(popOf(s) * 1000))}</b></div>
           <div class="sd-stat"><span>Parliament seats</span><b>${s.par}</b></div>
           <div class="sd-stat"><span>State assembly</span><b>${s.dun ? s.dun + " seats" : "None (FT)"}</b></div>
           <div class="sd-stat"><span>Last state election</span><b>${esc(lastSEOf(s))}</b></div>
         </div>
-        ${s.rulingNote ? `<p class="sd-note">${esc(s.rulingNote)}</p>` : ""}
+        ${s.rulingNote ? `<p class="sd-note">${esc(s.rulingNote)}${s.noteUrl ? ` <a href="${esc(safeUrl(s.noteUrl))}" target="_blank" rel="noopener">Source</a>` : ""}</p>` : ""}
         ${stateElectionHtml(s)}
         <div class="sd-news">
           <h4>Latest stories (${news.length})</h4>
-          ${news.slice(0, 12).map((a) => `<a class="sd-item" href="${esc(safeUrl(a.link))}" target="_blank" rel="noopener">${esc(a.title)}<small>${esc(a.source)} · ${ago(a.date)}</small></a>`).join("") || `<p class="muted" style="font-size:.88rem">No stories mentioning ${esc(s.name)} in the past 7 days${S.articles.length ? "" : " (feeds still loading)"}.</p>`}
+          ${news.slice(0, 12).map((a) => `<a class="sd-item" href="${esc(safeUrl(a.link))}" target="_blank" rel="noopener">${esc(a.title)}<small>${esc(a.source)} · ${ago(a.date)}</small></a>`).join("") || `<p class="muted" style="font-size:.88rem">No stories mentioning ${esc(s.name)} in the past 7 days${S.articles.length ? "" : S.newsDone ? " (news sources offline)" : " (feeds still loading)"}.</p>`}
         </div>
       </div>`;
     $("#sdBack").onclick = () => { S.selected = null; resetPanel(); };
@@ -731,8 +766,7 @@
     const grid = $("#newsGrid");
     $("#feedMeta").textContent = S.articles.length ? `${list.length} of ${S.articles.length} stories · last 7 days · ${new Set(S.articles.map((a) => a.source)).size} publishers` : "Aggregated from Malaysian outlets & GDELT";
     if (!list.length) {
-      const anyOk = Object.values(S.sources).some((s) => s.status === "ok" && /news/i.test(s.kind || ""));
-      grid.innerHTML = `<div class="empty">${S.articles.length ? "No stories match these filters." : anyOk || loading ? "Loading stories…" : "Live news sources could not be reached from this browser. Check the Sources panel below, or try refreshing in a minute."}</div>`;
+      grid.innerHTML = `<div class="empty">${S.articles.length ? "No stories match these filters." : !S.newsDone ? "Loading stories…" : "Live news sources could not be reached from this browser. Check the Sources panel below, or try refreshing in a minute."}</div>`;
       $("#moreBtn").hidden = true; return;
     }
     grid.innerHTML = list.slice(0, S.shown).map((a) => {
@@ -763,7 +797,7 @@
     el.innerHTML = Object.entries(all).map(([name, s]) => `
       <div class="card src"><div class="src-top"><span class="src-state ${s.status}"></span>${s.link ? `<a href="${esc(safeUrl(s.link))}" target="_blank" rel="noopener">${esc(name)}</a>` : esc(name)}</div>
       <small>${esc(s.kind || "")}</small>
-      <small>${s.status === "ok" ? `${fmtNum(s.count)} records` : s.status === "fail" ? "Unavailable: " + esc(s.note || "error") : esc(s.note || "")}</small></div>`).join("");
+      <small>${s.status === "ok" ? `${fmtNum(s.count)} records${s.note ? " · " + esc(s.note) : ""}` : s.status === "stale" ? "Older copy: " + esc(s.note) : s.status === "fail" ? "Unavailable: " + esc(s.note || "error") : esc(s.note || "")}</small></div>`).join("");
   }
 
   /* ------------------------------------------------------ ElectionData.MY */
@@ -827,14 +861,14 @@
     $("#mapBanner").style.backgroundImage = `url('${C.images.map}')`;
     $("#photoCredit").href = C.images.credit;
     $("#refreshEvery").textContent = C.refreshMinutes;
-    $("#refNote").innerHTML = `Election results come from <a href="${esc(C.electionData.site)}" target="_blank" rel="noopener">ElectionData.MY</a> (CC0): a snapshot in <code>data/electiondata.json</code> (rebuild with <code>python3 scripts/build_electiondata.py</code>) plus by-elections fetched live. Which bloc governs each state and seat counts were last verified <b>${esc(C.reference.asOf)}</b> and are kept in <code>assets/js/config.js</code>. Live sections are fetched directly from the open sources above in your browser; nothing is stored on a server. Topic and state tags are assigned automatically by keyword rules and may occasionally mis-tag a story.`;
+    $("#refNote").innerHTML = `Election results come from <a href="${esc(C.electionData.site)}" target="_blank" rel="noopener">ElectionData.MY</a> (CC0): a snapshot in <code>data/electiondata.json</code> (rebuild with <code>python3 scripts/build_electiondata.py</code>) plus by-elections fetched live. Which bloc governs each state, its head of government and seat counts were last checked <b>${esc(C.reference.asOf)}</b> and are kept in <code>assets/js/config.js</code>. News, media tone and official statistics come from a copy collected on a schedule, and your browser fetches the remaining sources directly. Topic and state tags are assigned automatically by keyword rules and may occasionally mis-tag a story.`;
     const sel = $("#stateFilter");
     [...C.states].sort((a, b) => a.name.localeCompare(b.name)).forEach((s) => sel.add(new Option(s.name, s.iso)));
     sel.onchange = () => { S.filter.state = sel.value; S.shown = 12; renderNews(); };
     let t; $("#search").oninput = (e) => { clearTimeout(t); t = setTimeout(() => { S.filter.q = e.target.value.trim(); S.shown = 12; renderNews(); }, 200); };
     $("#moreBtn").onclick = () => { S.shown += 12; renderNews(); };
     $("#refreshBtn").onclick = () => loadLive();
-    C.rssFeeds.forEach((f) => (S.sources[f.name] = { status: "pending", kind: "RSS news", note: "loading…", link: f.url }));
+    C.rssFeeds.forEach((f) => (S.sources[f.name] = { status: "pending", news: true, kind: "RSS news", note: "loading…", link: f.url }));
     renderSources(); updateKpis(); renderChips(); renderQuotes();
     loadElectionSnapshot().then(() => {
       buildSlides(); updateNewsSlides(); if (S.tone) updateToneSlide(); if (S.econ.ur || S.econ.cpi) updateEconSlide();
